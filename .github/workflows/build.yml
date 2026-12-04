@@ -1,0 +1,48 @@
+name: Build APKs
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build phone and watch apps
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease :wear:assembleRelease
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/StageTimer-phone.apk
+          cp wear/build/outputs/apk/release/wear-release.apk out/StageTimer-watch.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StageTimer-apks
+          path: out/*.apk
+
+      - name: Publish as a GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Stage Timer build ${{ github.run_number }}
+          body: |
+            StageTimer-phone.apk → install on your Android phone.
+            StageTimer-watch.apk → install on your Wear OS watch (see README).
+          files: out/*.apk
