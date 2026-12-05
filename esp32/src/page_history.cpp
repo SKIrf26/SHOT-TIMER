@@ -10,7 +10,7 @@ using namespace UI;
 
 static lv_obj_t *list = nullptr, *wifiCard = nullptr;
 static int filter = 0;  // 0 all, 1 timer, 2 uspsa, 3 ipsc, 4 issf
-static const char *FILTER_KEYS[] = {"", "timer", "uspsa", "ipsc", "issf"};
+static const char *FILTER_KEYS[] = {"", "timer", "uspsa", "ipsc", "issf", "drills"};
 static uint32_t shownCount = 0xFFFFFFFF;
 static bool shownWifi = false;
 
@@ -41,7 +41,7 @@ void build(lv_obj_t *pg) {
 
     lv_obj_t *hdr = row(pg, 44);
     lv_obj_t *dd = lv_dropdown_create(hdr);
-    lv_dropdown_set_options(dd, "All\nShot timer\nUSPSA\nIPSC\nISSF");
+    lv_dropdown_set_options(dd, "All\nShot timer\nUSPSA\nIPSC\nISSF\nDrills");
     lv_dropdown_set_selected(dd, filter);
     lv_obj_set_flex_grow(dd, 1);
     lv_obj_set_height(dd, 42);
@@ -122,7 +122,7 @@ void refresh() {
     lv_obj_clean(list);
     const auto &all = Storage::strings();
     const char *key = FILTER_KEYS[filter];
-    if (filter >= 2) matchSummary(key);
+    if (filter >= 2 && filter <= 4) matchSummary(key);
     size_t shown = 0;
     for (const ShotString &s : all) {
         if (filter && s.discipline != key) continue;

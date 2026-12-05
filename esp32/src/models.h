@@ -9,9 +9,9 @@
 enum class StartMode : uint8_t { RANDOM = 0, FIXED, INSTANT, LISTEN };
 
 // What the device is being used for. Picked from the mode menu.
-enum class AppMode : uint8_t { TIMER = 0, COUNTER, USPSA, IPSC, ISSF };
+enum class AppMode : uint8_t { TIMER = 0, COUNTER, USPSA, IPSC, ISSF, DRILLS };
 const char *appModeLabel(AppMode m);
-const char *appModeKey(AppMode m);  // "timer", "counter", "uspsa", "ipsc", "issf"
+const char *appModeKey(AppMode m);  // "timer", "counter", "uspsa", "ipsc", "issf", "drills"
 
 // ISSF 25 m events the series runner knows.
 enum class IssfEvent : uint8_t { RAPID_FIRE = 0, PISTOL_PRECISION, PISTOL_DUEL, STANDARD };

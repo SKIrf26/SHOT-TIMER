@@ -70,6 +70,12 @@ The **BOOT** button starts and stops in every mode.
   **START SERIES** runs the LOAD countdown (adjustable, or off), then ATTENTION on a red screen for 7 s. The
   screen then turns green with a beep, counts down the window, and ends it with a low beep. Shots outside a
   green window are counted as late. Then type in the series score and press **Save & next**.
+- **Practice drills.** 20 pistol and 20 rifle drills (Bill Drill, El Presidente, F.A.S.T., Dot Torture,
+  reloads, transitions, rifle position changes, rapid sitting and prone strings, dry fire and more). Tap a drill
+  for a lesson: an overview card (distance, target, rounds, start, par, goal), one card per step, and a coach's
+  tip. Swipe or use Prev / Next. **Run this drill** opens the timer with the drill's par and round count; the
+  result shows PASS or how far over par you were, and the string is saved under the drill's name. Goal times
+  are typical club benchmarks, not official standards.
 
 ### History and exports
 
@@ -118,7 +124,8 @@ or the volume is very low), the times are still recorded but may be off by a few
 | `src/models.cpp` | Settings, strings, JSON and CSV (same fields and columns as `core/Models.kt`) |
 | `src/storage.cpp` | Settings in flash, strings on the SD card |
 | `src/ui.cpp` | Top bar, page switching, mode menu |
-| `src/page_*.cpp` | Screens: timer, counter, ISSF, review and scoring, history, settings |
+| `src/page_*.cpp` | Screens: timer, counter, ISSF, drills, review and scoring, history, settings |
+| `src/drills.cpp` | The 40 practice drills, written as step-by-step lessons |
 | `src/ui_common.cpp` | Shared widgets: steppers, switches, overlays, keyboard, meter |
 | `src/webexport.cpp` | Wi-Fi hotspot, export page and clock sync |
 | `src/board.cpp` | IO expander, touch, battery gauge, clock |

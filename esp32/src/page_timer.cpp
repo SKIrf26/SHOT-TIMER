@@ -1,4 +1,5 @@
 // Shot timer screen. Also used for USPSA and IPSC stages (scoring happens in Review after the string).
+#include "drills.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui_pages.h"
@@ -15,6 +16,13 @@ bool busy() { return Timer::state().isActive(); }
 static String summary() {
     const TimerSettings &s = S();
     String out;
+    if (s.appMode == AppMode::DRILLS) {
+        const Drill *d = DrillsPage::current();
+        if (!d) return "";
+        out = String(d->distance) + " · " + (d->rounds ? String(d->rounds) + " rds" : String("dry fire"));
+        out += d->par > 0 ? " · par " + Fmt::t(d->par) + " s" : String(" · no par");
+        return out + "\nStart: " + d->start;
+    }
     if (s.appMode == AppMode::USPSA || s.appMode == AppMode::IPSC) {
         bool u = s.appMode == AppMode::USPSA;
         out = String(u ? "USPSA" : "IPSC") + " · " + (u ? s.uspsaDivision : s.ipscDivision) + " · " +
@@ -39,6 +47,7 @@ static void startOrStop(bool fromHold) {
             return;
         }
         hideKeyboard();
+        if (S().appMode == AppMode::DRILLS) DrillsPage::applyOverrides();
         Timer::start();
     }
 }
@@ -160,6 +169,10 @@ void update() {
         info = "Clock " + Fmt::t(st.elapsedSec);
         if (rs.parEnabled && !rs.parTimesSec.empty() && rs.startMode != StartMode::LISTEN)
             info += "  ·  Par beeps " + String(st.parsPlayed) + "/" + String(rs.parTimesSec.size());
+    } else if (st.phase == Phase::DONE && S().appMode == AppMode::DRILLS && DrillsPage::current()) {
+        info = DrillsPage::verdict(*DrillsPage::current(), Timer::lastString());
+        infoColor = info.startsWith("PASS") ? P.go : (info.startsWith("Done") ? P.onBg : P.error);
+        lv_obj_set_style_text_font(tInfo, &lv_font_montserrat_20, 0);
     } else if (st.phase == Phase::DONE && !st.beepSynced && Timer::lastString().mode != StartMode::LISTEN) {
         info = "The mic didn't clearly hear the start beep. Times may be off by a few hundredths.";
         infoColor = P.error;
@@ -169,6 +182,7 @@ void update() {
     } else if (WebExport::running()) {
         info = "Wi-Fi export is on";
     }
+    if (st.phase != Phase::DONE) lv_obj_set_style_text_font(tInfo, &lv_font_montserrat_14, 0);
     lv_label_set_text(tInfo, info.c_str());
     lv_obj_set_style_text_color(tInfo, infoColor, 0);
 

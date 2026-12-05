@@ -19,8 +19,8 @@ StartMode startModeFromName(const char *s) {
     return StartMode::RANDOM;
 }
 
-static const char *APP_LABELS[] = {"Shot timer", "Shots fired counter", "USPSA stage", "IPSC stage", "ISSF series"};
-static const char *APP_KEYS[] = {"timer", "counter", "uspsa", "ipsc", "issf"};
+static const char *APP_LABELS[] = {"Shot timer", "Shots fired counter", "USPSA stage", "IPSC stage", "ISSF series", "Practice drills"};
+static const char *APP_KEYS[] = {"timer", "counter", "uspsa", "ipsc", "issf", "drills"};
 const char *appModeLabel(AppMode m) { return APP_LABELS[(int)m]; }
 const char *appModeKey(AppMode m) { return APP_KEYS[(int)m]; }
 
@@ -179,7 +179,7 @@ void TimerSettings::fromJson(JsonObjectConst o) {
     brightness = o["brightness"] | d.brightness;
     longPressStop = o["longStop"] | d.longPressStop;
     int am = o["appMode"] | 0;
-    appMode = (am >= 0 && am <= 4) ? (AppMode)am : AppMode::TIMER;
+    appMode = (am >= 0 && am <= 5) ? (AppMode)am : AppMode::TIMER;
     matchName = String((const char *)(o["match"] | ""));
     uspsaDivision = String((const char *)(o["uspsaDiv"] | d.uspsaDivision.c_str()));
     ipscDivision = String((const char *)(o["ipscDiv"] | d.ipscDivision.c_str()));

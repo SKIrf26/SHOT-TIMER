@@ -34,6 +34,19 @@ void onBoot();
 bool busy();
 }  // namespace IssfPage
 
+// Practice drills: lesson cards, then the drill runs on the shot timer screen with its own par.
+struct Drill;
+namespace DrillsPage {
+void build(lv_obj_t *pg);
+void update();
+void enter();
+void leave();
+void onBoot();
+const Drill *current();                                  // the drill being run, or nullptr
+String verdict(const Drill &d, const ShotString &s);     // "PASS ..." / "Over par ..."
+void applyOverrides();                                   // called right before a drill string starts
+}  // namespace DrillsPage
+
 namespace HistoryPage {
 void build(lv_obj_t *pg);
 void update();

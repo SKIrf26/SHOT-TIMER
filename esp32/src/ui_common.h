@@ -10,7 +10,7 @@
 LV_FONT_DECLARE(font_mono_96);
 LV_FONT_DECLARE(font_mono_26);
 
-#define STAGETIMER_VERSION "1.1.0"
+#define STAGETIMER_VERSION "1.2.0"
 
 namespace UI {
 

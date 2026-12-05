@@ -2,6 +2,7 @@
 #include "ui.h"
 
 #include "board.h"
+#include "drills.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui_pages.h"
@@ -24,6 +25,7 @@ static const char *shortModeName(AppMode m) {
         case AppMode::USPSA: return "USPSA";
         case AppMode::IPSC: return "IPSC";
         case AppMode::ISSF: return "ISSF";
+        case AppMode::DRILLS: return "Drills";
     }
     return "Timer";
 }
@@ -41,11 +43,13 @@ static void styleTabs() {
 static void enterMode() {
     if (builtMode == AppMode::COUNTER) CounterPage::enter();
     if (builtMode == AppMode::ISSF) IssfPage::enter();
+    if (builtMode == AppMode::DRILLS) DrillsPage::enter();
 }
 
 static void leaveMode() {
     if (builtMode == AppMode::COUNTER) CounterPage::leave();
     if (builtMode == AppMode::ISSF) IssfPage::leave();
+    if (builtMode == AppMode::DRILLS) DrillsPage::leave();
 }
 
 static void showPage(Page p) {
@@ -70,6 +74,7 @@ static void buildModePage() {
     switch (builtMode) {
         case AppMode::COUNTER: CounterPage::build(pg); break;
         case AppMode::ISSF: IssfPage::build(pg); break;
+        case AppMode::DRILLS: DrillsPage::build(pg); break;
         default: TimerPage::build(pg); break;
     }
     lv_label_set_text(buttonLabel(tabs[PAGE_MODE]), (String(shortModeName(builtMode)) + " " LV_SYMBOL_DOWN).c_str());
@@ -182,6 +187,13 @@ void begin(lv_display_t *disp) {
             x.division = S().ipscDivision;
             x.major = S().ipscMajor;
         }
+        if (S().appMode == AppMode::DRILLS) {
+            const Drill *d = DrillsPage::current();
+            if (d) {
+                x.stageName = d->name;
+                x.notes = DrillsPage::verdict(*d, x);
+            }
+        }
         if (x.isPractical()) {
             int n = 1;
             for (auto &o : Storage::strings())
@@ -207,6 +219,7 @@ void onBootButton() {
     switch (builtMode) {
         case AppMode::COUNTER: CounterPage::onBoot(); break;
         case AppMode::ISSF: IssfPage::onBoot(); break;
+        case AppMode::DRILLS: DrillsPage::onBoot(); break;
         default: TimerPage::onBoot(); break;
     }
 }
@@ -219,6 +232,7 @@ void tick() {
         switch (builtMode) {
             case AppMode::COUNTER: CounterPage::update(); break;
             case AppMode::ISSF: IssfPage::update(); break;
+            case AppMode::DRILLS: DrillsPage::update(); break;
             default: TimerPage::update(); break;
         }
     }
@@ -255,6 +269,7 @@ static const Item ITEMS[] = {
     {AppMode::USPSA, LV_SYMBOL_EDIT, "Time a stage, then score A, C, D, misses, no-shoots and procedurals. Hit factor and match totals."},
     {AppMode::IPSC, LV_SYMBOL_EDIT, "Same scoring with IPSC divisions. Hit factor and match totals."},
     {AppMode::ISSF, LV_SYMBOL_EYE_OPEN, "25 m pistol series with red and green cues: rapid fire, duel, precision and standard."},
+    {AppMode::DRILLS, LV_SYMBOL_LIST, "20 pistol and 20 rifle drills as step-by-step lessons. Run any drill on the timer with its par."},
 };
 
 void open() {
