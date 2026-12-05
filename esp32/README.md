@@ -45,26 +45,59 @@ esptool --chip esp32 --baud 921600 write_flash 0x0 StageTimer-ESP32-Touch-LCD-3.
 
 ## Using it
 
-- **Timer:** press **START** (or the **BOOT** button). After the delay the beep sounds and every shot is listed
-  with its time and split. To end the string, **hold STOP**, or press BOOT. A short tap on STOP doesn't stop the
-  string, so a bump can't end it early. You can turn this off in Settings. Auto-stop can also end the string.
-- **Review:** tap **Review** after a string, or tap a string in History. It shows the total, first shot, every
-  split, average, best and worst split, and par results. You can remove a false pickup and add the stage name,
-  points, penalties and notes. Hit factor is worked out for you.
-- **History:** every string, newest first.
-  - **CSV** writes `/stagetimer/history.csv` to the SD card.
-  - **Export** turns on the timer's own Wi-Fi network (`StageTimer-XXXX`, password `shottimer`). Join it with
-    your phone and open `http://192.168.4.1`. The page lists every string, has **Download CSV** and
-    **Download JSON** buttons, and sets the timer's clock from your phone so strings get dates. Turn Wi-Fi off
-    again before you start a string.
-- **Settings:** start mode and delays, par times, shot detection (presets, live mic meter with the threshold
-  line and a "Loudest" readout, threshold, mic gain, echo and recoil reject, ignore quieter echoes), auto-stop,
-  hold to stop, beep pitch, length and volume, test beep, outdoor theme and brightness.
+The top bar has the **mode** button (tap it again to switch modes), **History**, **Settings** and the battery level.
+The **BOOT** button starts and stops in every mode.
+
+### Modes
+
+- **Shot timer.** Press **START**. After the delay the beep sounds, and every shot is listed with its time and
+  split. To end the string, **hold STOP**, or press BOOT. Tap **Review** to see every split, par results, remove
+  a false pickup, and add a name, points, penalties and notes.
+- **Shots fired counter.** It counts every shot it hears. A ring fills toward your goal and pulses on each shot.
+  The screen also shows shots in the last minute, session time, last split, a 5-minute activity chart and a
+  lifetime round count that survives power-off. **+1** and **-1** fix a miscount. **Hold Reset** starts a new session.
+- **USPSA stage** and **IPSC stage.** Time the stage like the shot timer. When the string ends, the scoring
+  page opens. Enter A, C, D, misses, no-shoots and procedurals. Points and hit factor use Comstock scoring for
+  the power factor you pick: A 5; C 4 or 3; D 2 or 1 (Major or Minor); minus 10 for each miss, no-shoot and
+  procedural. Set the division and the match name under Settings, Mode & match. History shows match totals
+  (stages, points, time, average hit factor).
+- **ISSF series (25 m pistol).** Pick the event under Settings, Mode & match:
+  - Rapid fire pistol: 5 shots in 8, 6 or 4 s, 12 series.
+  - 25 m pistol precision: 5 shots in 5 minutes, 6 series.
+  - 25 m pistol rapid (duel): 5 cycles of 7 s red and 3 s green, one shot each, 6 series.
+  - Standard pistol: 5 shots in 150, 20 or 10 s, 12 series.
+
+  **START SERIES** runs the LOAD countdown (adjustable, or off), then ATTENTION on a red screen for 7 s. The
+  screen then turns green with a beep, counts down the window, and ends it with a low beep. Shots outside a
+  green window are counted as late. Then type in the series score and press **Save & next**.
+
+### History and exports
+
+- The drop-down filters by mode. USPSA, IPSC and ISSF also show totals for each match.
+- **SD card button** writes these files to `/stagetimer` on the card:
+  - `history.csv`: every string, one row per shot. These are the same columns as the phone app.
+  - `uspsa.csv` and `ipsc.csv`: one row per stage, with date, match, stage, division, power factor, time, the
+    A, C, D, M, NS and Proc counts, points, hit factor, shot count, first shot and splits.
+  - `issf.csv`: one row per series, with event, series, time limit, shots, late shots, score and shot times.
+- The **Wi-Fi button** turns on the timer's own network (`StageTimer-XXXX`, password `shottimer`). Join it on
+  your phone and open `http://192.168.4.1` to download the same files, plus everything as JSON. The page also
+  sets the timer's clock. Turn Wi-Fi off again before shooting.
+
+**About match result files:** no USPSA, IPSC or ISSF file exists that a competitor submits from a shot timer.
+At USPSA and IPSC matches, range officers score every stage in PractiScore, and the match director uploads
+the results. PractiScore only reads timers from a few brands over Bluetooth, and their protocols aren't public.
+At ISSF matches, electronic targets or the scoring office record the scores. The exports above are for your own
+records and spreadsheets, so they use plain CSV with the fields those sports use.
+
+### Settings
+
+Settings is a short menu: **Mode & match**, **Start signal & par**, **Shot detection** (with the live meter and
+presets), **Stopping**, **Beep**, **Display**, and **Clock & about**. Each opens its own page.
 
 ## Setting it up at the range
 
 1. Turn **Volume** up in Settings and press **Test beep**. It should be easy to hear through ear protection.
-2. Pick a preset (**Rifle**, **Pistol** or **Dry fire**) as a starting point.
+2. Open **Settings, Shot detection** and pick a preset (**Rifle**, **Pistol** or **Dry fire**) as a starting point.
 3. Watch the meter while a few shots are fired. **Loudest** catches the peak.
 4. Set **Sensitivity threshold** comfortably below your shots and above wind and other bays. The line on the
    meter is the threshold, and the bar turns red above it. **Detections** counts what would register as shots.
@@ -84,7 +117,9 @@ or the volume is very low), the times are still recorded but may be off by a few
 | `src/timer.cpp` | One string at a time: delay, beep, listen, stop (ported from `core/TimerController.kt`) |
 | `src/models.cpp` | Settings, strings, JSON and CSV (same fields and columns as `core/Models.kt`) |
 | `src/storage.cpp` | Settings in flash, strings on the SD card |
-| `src/ui.cpp` | LVGL screens: Timer, History, Settings, Review |
+| `src/ui.cpp` | Top bar, page switching, mode menu |
+| `src/page_*.cpp` | Screens: timer, counter, ISSF, review and scoring, history, settings |
+| `src/ui_common.cpp` | Shared widgets: steppers, switches, overlays, keyboard, meter |
 | `src/webexport.cpp` | Wi-Fi hotspot, export page and clock sync |
 | `src/board.cpp` | IO expander, touch, battery gauge, clock |
 | `lib/es8311` | Espressif's ES8311 codec driver (Apache-2.0), as shipped in Waveshare's examples |

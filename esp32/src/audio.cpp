@@ -118,9 +118,11 @@ static Detector detector;
 struct Pending {
     int64_t at;
     int index;  // 0 start, 1.. par, -1 test
+    int freq;   // 0 = configured
+    int durMs;  // 0 = configured
     bool used;
 };
-static Pending pending[24];
+static Pending pending[48];
 
 struct BeepWindow {
     bool used;
@@ -232,10 +234,10 @@ static void audioTask(void *) {
             if (p.used && p.at < frameStart + n) {
                 p.used = false;
                 int64_t at = p.at < frameStart ? frameStart : p.at;
-                int durMs = p.index > 0 ? min((int)beepDurMs, PAR_BEEP_MAX_MS) : (int)beepDurMs;
+                int durMs = p.durMs > 0 ? p.durMs : p.index > 0 ? min((int)beepDurMs, PAR_BEEP_MAX_MS) : (int)beepDurMs;
                 outStart = at;
                 outLen = (int64_t)durMs * SAMPLE_RATE / 1000;
-                outFreq = beepFreq;
+                outFreq = p.freq > 0 ? p.freq : beepFreq;
                 portEXIT_CRITICAL(&mux);
                 addWindow(at, outLen, p.index == 0);
                 if (p.index >= 0) post(EV_BEEP_PLAYED, at, 0, p.index);
@@ -384,13 +386,15 @@ void setBeepTone(int freqHz, int startDurMs) {
     beepDurMs = constrain(startDurMs, 50, 2000);
 }
 
-void scheduleBeep(int64_t atSample, int index) {
+void scheduleBeep(int64_t atSample, int index, int freqHz, int durMs) {
     portENTER_CRITICAL(&mux);
     for (auto &p : pending) {
         if (!p.used) {
             p.used = true;
             p.at = atSample;
             p.index = index;
+            p.freq = freqHz;
+            p.durMs = durMs;
             break;
         }
     }

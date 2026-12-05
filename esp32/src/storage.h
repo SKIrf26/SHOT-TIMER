@@ -20,9 +20,15 @@ const ShotString *get(const String &id);
 void save(const ShotString &s);  // insert or replace by id
 void remove(const String &id);
 uint32_t highestNumber();
+uint32_t version();  // bumps on every change to the strings
 
-// Writes /stagetimer/history.csv. Returns false without an SD card.
+// Writes history.csv, uspsa.csv, ipsc.csv and issf.csv to /stagetimer on the SD card.
+// Returns false without an SD card.
 bool exportCsv();
 String csv();
+
+// Shots fired counter: lifetime count kept in flash.
+uint32_t lifetimeShots();
+void setLifetimeShots(uint32_t n);
 void writeAllJson(Print &out);
 }  // namespace Storage

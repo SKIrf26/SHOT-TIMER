@@ -38,8 +38,9 @@ void setMicGainDb(int db);
 void setVolume(int percent);
 void setBeepTone(int freqHz, int startDurMs);
 
-// Beeps. Times are absolute sample numbers. index 0 = start beep (tone-tracked), 1.. = par beeps.
-void scheduleBeep(int64_t atSample, int index);
+// Beeps. Times are absolute sample numbers. index 0 = start beep (tone-tracked), 1.. = par beeps,
+// -1 = test beep (no event). freqHz / durMs of 0 use the configured beep.
+void scheduleBeep(int64_t atSample, int index, int freqHz = 0, int durMs = 0);
 void cancelBeeps();
 void playTestBeep();
 

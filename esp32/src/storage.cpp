@@ -18,6 +18,9 @@ static constexpr size_t MAX_STRINGS = 500;
 static bool sd = false;
 static std::vector<ShotString> list;
 static Preferences prefs;
+static uint32_t ver = 1;
+
+uint32_t version() { return ver; }
 
 bool sdOk() { return sd; }
 
@@ -55,6 +58,7 @@ void writeAllJson(Print &out) {
 }
 
 static void commit() {
+    ver++;
     if (!sd) return;
     File f = SD.open(TMP_PATH, FILE_WRITE);
     if (!f) return;
@@ -131,13 +135,24 @@ uint32_t highestNumber() {
 
 String csv() { return stringsToCsv(list); }
 
-bool exportCsv() {
-    if (!sd) return false;
-    File f = SD.open(CSV_PATH, FILE_WRITE);
+static bool writeFile(const char *path, const String &text) {
+    File f = SD.open(path, FILE_WRITE);
     if (!f) return false;
-    f.print(csv());
+    f.print(text);
     f.close();
     return true;
 }
+
+bool exportCsv() {
+    if (!sd) return false;
+    bool ok = writeFile(CSV_PATH, csv());
+    ok &= writeFile("/stagetimer/uspsa.csv", practicalCsv(list, "uspsa"));
+    ok &= writeFile("/stagetimer/ipsc.csv", practicalCsv(list, "ipsc"));
+    ok &= writeFile("/stagetimer/issf.csv", issfCsv(list));
+    return ok;
+}
+
+uint32_t lifetimeShots() { return prefs.getUInt("lifetime", 0); }
+void setLifetimeShots(uint32_t n) { prefs.putUInt("lifetime", n); }
 
 }  // namespace Storage

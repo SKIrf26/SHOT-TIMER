@@ -51,15 +51,20 @@ static void handleRoot() {
            "table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left;font-size:14px}"
            "td.n{font-family:ui-monospace,monospace;text-align:right}#clk{color:#2E7D32;font-size:13px}"
            "</style></head><body><h1>Stage Timer</h1><div id='clk'></div>"
-           "<a class='b' href='/strings.csv'>Download CSV</a><a class='b' href='/strings.json'>Download JSON</a>"
-           "<table><tr><th>String</th><th>Date</th><th>Shots</th><th>Time</th><th>First</th><th>Best split</th></tr>");
+           "<a class='b' href='/strings.csv'>All strings (CSV)</a><a class='b' href='/strings.json'>All strings (JSON)</a>"
+           "<a class='b' href='/uspsa.csv'>USPSA stages</a><a class='b' href='/ipsc.csv'>IPSC stages</a>"
+           "<a class='b' href='/issf.csv'>ISSF series</a>"
+           "<table><tr><th>String</th><th>Mode</th><th>Date</th><th>Shots</th><th>Time</th><th>First</th><th>HF / score</th></tr>");
     for (const ShotString &s : Storage::strings()) {
-        h += "<tr><td>" + esc(s.title()) + "</td><td>" + esc(s.dateText()) + "</td><td class='n'>" +
-             String(s.shots.size()) + "</td><td class='n'>" + Fmt::t(s.rawTime()) + "</td><td class='n'>" +
-             Fmt::tOpt(s.hasFirst(), s.firstShot()) + "</td><td class='n'>" +
-             Fmt::tOpt(s.splitCount() > 0, s.bestSplit()) + "</td></tr>";
+        String score = s.discipline == "issf" ? (s.hasPoints ? Fmt::num(s.points) : String(""))
+                       : s.hasHitFactor()  ? String(s.hitFactor(), 4)
+                                           : String("");
+        h += "<tr><td>" + esc(s.title()) + "</td><td>" + esc(s.discipline) + "</td><td>" + esc(s.dateText()) +
+             "</td><td class='n'>" + String(s.shots.size()) + "</td><td class='n'>" + Fmt::t(s.rawTime()) +
+             "</td><td class='n'>" + Fmt::tOpt(s.hasFirst(), s.firstShot()) + "</td><td class='n'>" + score +
+             "</td></tr>";
     }
-    if (Storage::strings().empty()) h += F("<tr><td colspan='6'>No strings yet.</td></tr>");
+    if (Storage::strings().empty()) h += F("<tr><td colspan='7'>No strings yet.</td></tr>");
     h += F("</table><script>"
            "fetch('/time?ms='+Date.now()+'&tz='+new Date().getTimezoneOffset(),{method:'POST'})"
            ".then(r=>{if(r.ok)document.getElementById('clk').textContent='Timer clock set from this device.'});"
@@ -77,6 +82,11 @@ static void handleJson() {
     Storage::writeAllJson(p);
     server->sendHeader("Content-Disposition", "attachment; filename=stagetimer-strings.json");
     server->send(200, "application/json", p.s);
+}
+
+static void sendCsv(const char *name, const String &body) {
+    server->sendHeader("Content-Disposition", String("attachment; filename=") + name);
+    server->send(200, "text/csv", body);
 }
 
 static void handleTime() {
@@ -108,6 +118,9 @@ void start() {
     server->on("/strings.csv", HTTP_GET, handleCsv);
     server->on("/strings.json", HTTP_GET, handleJson);
     server->on("/time", HTTP_POST, handleTime);
+    server->on("/uspsa.csv", HTTP_GET, [] { sendCsv("stagetimer-uspsa.csv", practicalCsv(Storage::strings(), "uspsa")); });
+    server->on("/ipsc.csv", HTTP_GET, [] { sendCsv("stagetimer-ipsc.csv", practicalCsv(Storage::strings(), "ipsc")); });
+    server->on("/issf.csv", HTTP_GET, [] { sendCsv("stagetimer-issf.csv", issfCsv(Storage::strings())); });
     server->onNotFound([] { server->send(404, "text/plain", "not found"); });
     server->begin();
     on = true;

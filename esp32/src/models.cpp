@@ -19,6 +19,23 @@ StartMode startModeFromName(const char *s) {
     return StartMode::RANDOM;
 }
 
+static const char *APP_LABELS[] = {"Shot timer", "Shots fired counter", "USPSA stage", "IPSC stage", "ISSF series"};
+static const char *APP_KEYS[] = {"timer", "counter", "uspsa", "ipsc", "issf"};
+const char *appModeLabel(AppMode m) { return APP_LABELS[(int)m]; }
+const char *appModeKey(AppMode m) { return APP_KEYS[(int)m]; }
+
+static const char *ISSF_LABELS[] = {"Rapid fire pistol", "25m pistol, precision", "25m pistol, rapid (duel)",
+                                    "Standard pistol"};
+static const char *ISSF_KEYS[] = {"rapid_fire", "pistol_precision", "pistol_duel", "standard"};
+const char *issfEventLabel(IssfEvent e) { return ISSF_LABELS[(int)e]; }
+const char *issfEventKey(IssfEvent e) { return ISSF_KEYS[(int)e]; }
+IssfEvent issfEventFromKey(const char *s) {
+    if (s)
+        for (int i = 0; i < 4; i++)
+            if (strcmp(s, ISSF_KEYS[i]) == 0) return (IssfEvent)i;
+    return IssfEvent::RAPID_FIRE;
+}
+
 // ------------------------------------------------------------------ Fmt
 
 namespace Fmt {
@@ -130,6 +147,15 @@ void TimerSettings::toJson(JsonObject o) const {
     o["volume"] = beepVolume;
     o["brightness"] = brightness;
     o["longStop"] = longPressStop;
+    o["appMode"] = (int)appMode;
+    o["match"] = matchName;
+    o["uspsaDiv"] = uspsaDivision;
+    o["ipscDiv"] = ipscDivision;
+    o["uspsaMajor"] = uspsaMajor;
+    o["ipscMajor"] = ipscMajor;
+    o["issfEvent"] = issfEventKey(issfEvent);
+    o["issfLoad"] = issfLoadSec;
+    o["counterGoal"] = counterGoal;
 }
 
 void TimerSettings::fromJson(JsonObjectConst o) {
@@ -152,6 +178,16 @@ void TimerSettings::fromJson(JsonObjectConst o) {
     beepVolume = o["volume"] | d.beepVolume;
     brightness = o["brightness"] | d.brightness;
     longPressStop = o["longStop"] | d.longPressStop;
+    int am = o["appMode"] | 0;
+    appMode = (am >= 0 && am <= 4) ? (AppMode)am : AppMode::TIMER;
+    matchName = String((const char *)(o["match"] | ""));
+    uspsaDivision = String((const char *)(o["uspsaDiv"] | d.uspsaDivision.c_str()));
+    ipscDivision = String((const char *)(o["ipscDiv"] | d.ipscDivision.c_str()));
+    uspsaMajor = o["uspsaMajor"] | d.uspsaMajor;
+    ipscMajor = o["ipscMajor"] | d.ipscMajor;
+    issfEvent = issfEventFromKey(o["issfEvent"] | "rapid_fire");
+    issfLoadSec = o["issfLoad"] | d.issfLoadSec;
+    counterGoal = o["counterGoal"] | d.counterGoal;
 }
 
 // ------------------------------------------------------------------ strings
@@ -201,6 +237,27 @@ void ShotString::toJson(JsonObject o) const {
     o["notes"] = notes;
     o["synced"] = beepSynced;
     o["number"] = number;
+    o["discipline"] = discipline;
+    if (matchName.length()) o["match"] = matchName;
+    if (isPractical()) {
+        o["division"] = division;
+        o["pf"] = major ? "Major" : "Minor";
+        o["scored"] = scored;
+        JsonObject h = o["hits"].to<JsonObject>();
+        h["A"] = hitA;
+        h["C"] = hitC;
+        h["D"] = hitD;
+        h["M"] = miss;
+        h["NS"] = noShoot;
+        h["Proc"] = procedural;
+    }
+    if (discipline == "issf") {
+        JsonObject i = o["issf"].to<JsonObject>();
+        i["event"] = issfEvent;
+        i["series"] = seriesNo;
+        i["limit"] = timeLimitSec;
+        i["late"] = lateShots;
+    }
 }
 
 void ShotString::fromJson(JsonObjectConst o) {
@@ -220,6 +277,34 @@ void ShotString::fromJson(JsonObjectConst o) {
     notes = String((const char *)(o["notes"] | ""));
     beepSynced = o["synced"] | true;
     number = o["number"] | 0u;
+    discipline = String((const char *)(o["discipline"] | "timer"));
+    matchName = String((const char *)(o["match"] | ""));
+    division = String((const char *)(o["division"] | ""));
+    major = strcmp(o["pf"] | "Minor", "Major") == 0;
+    scored = o["scored"] | false;
+    JsonObjectConst h = o["hits"];
+    hitA = h["A"] | 0;
+    hitC = h["C"] | 0;
+    hitD = h["D"] | 0;
+    miss = h["M"] | 0;
+    noShoot = h["NS"] | 0;
+    procedural = h["Proc"] | 0;
+    JsonObjectConst i = o["issf"];
+    issfEvent = String((const char *)(i["event"] | ""));
+    seriesNo = i["series"] | 0;
+    timeLimitSec = i["limit"] | 0.0f;
+    lateShots = i["late"] | 0;
+}
+
+int ShotString::comstockPoints() const {
+    int p = hitA * 5 + hitC * (major ? 4 : 3) + hitD * (major ? 2 : 1) - 10 * (miss + noShoot + procedural);
+    return p < 0 ? 0 : p;
+}
+
+void ShotString::applyComstock() {
+    points = comstockPoints();
+    hasPoints = true;
+    scored = true;
 }
 
 // Same columns as the Android app's CSV export.
@@ -246,6 +331,58 @@ String stringsToCsv(const std::vector<ShotString> &list) {
             sb += Fmt::t(str.rawTime()) + "," + Fmt::num(str.penaltySec) + "," + Fmt::t(str.finalTime()) + "," + pts +
                   "," + hf + "\n";
         }
+    }
+    return sb;
+}
+
+static String csvQ(const String &s) {
+    String r = s;
+    r.replace("\"", "\"\"");
+    return "\"" + r + "\"";
+}
+
+static String splitsText(const ShotString &s) {
+    String out;
+    for (size_t i = 0; i < s.shots.size(); i++) {
+        if (i) out += " ";
+        out += Fmt::t(i == 0 ? s.shots[0].timeSec : s.shots[i].timeSec - s.shots[i - 1].timeSec);
+    }
+    return out;
+}
+
+String practicalCsv(const std::vector<ShotString> &list, const char *discipline) {
+    String sb = "date,match,stage,division,power_factor,time,a,c,d,m,ns,proc,points,hit_factor,shots,first_shot,splits\n";
+    // Oldest first reads better in a spreadsheet.
+    for (auto it = list.rbegin(); it != list.rend(); ++it) {
+        const ShotString &s = *it;
+        if (s.discipline != discipline) continue;
+        String date = s.createdAt > 0 ? Fmt::date(s.createdAt) : String("");
+        String hf = s.hasHitFactor() ? String(s.hitFactor(), 4) : String("");
+        sb += csvQ(date) + "," + csvQ(s.matchName) + "," + csvQ(s.title()) + "," + csvQ(s.division) + "," +
+              (s.major ? "Major" : "Minor") + "," + Fmt::t(s.finalTime()) + ",";
+        if (s.scored)
+            sb += String(s.hitA) + "," + s.hitC + "," + s.hitD + "," + s.miss + "," + s.noShoot + "," + s.procedural +
+                  "," + String(s.comstockPoints()) + "," + hf + ",";
+        else sb += ",,,,,,,,";
+        sb += String(s.shots.size()) + "," + Fmt::tOpt(s.hasFirst(), s.firstShot()) + "," + csvQ(splitsText(s)) + "\n";
+    }
+    return sb;
+}
+
+String issfCsv(const std::vector<ShotString> &list) {
+    String sb = "date,match,event,series,time_limit_s,shots,late_shots,score,shot_times\n";
+    for (auto it = list.rbegin(); it != list.rend(); ++it) {
+        const ShotString &s = *it;
+        if (s.discipline != "issf") continue;
+        String date = s.createdAt > 0 ? Fmt::date(s.createdAt) : String("");
+        String times;
+        for (size_t i = 0; i < s.shots.size(); i++) {
+            if (i) times += " ";
+            times += Fmt::t(s.shots[i].timeSec);
+        }
+        sb += csvQ(date) + "," + csvQ(s.matchName) + "," + csvQ(issfEventLabel(issfEventFromKey(s.issfEvent.c_str()))) +
+              "," + String(s.seriesNo) + "," + Fmt::num(s.timeLimitSec) + "," + String(s.shots.size()) + "," +
+              String(s.lateShots) + "," + (s.hasPoints ? Fmt::num(s.points) : String("")) + "," + csvQ(times) + "\n";
     }
     return sb;
 }

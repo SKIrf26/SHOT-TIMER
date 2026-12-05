@@ -25,6 +25,9 @@ static int64_t startAt = 0;      // sample where the start signal is due
 static int64_t lastActivity = 0; // sample of the start or the last shot
 static bool synced = false;
 static bool monitorRequested = false;
+static std::function<void(const Audio::Event &)> sink;
+
+void setEventSink(std::function<void(const Audio::Event &)> s) { sink = s; }
 
 static void changed() { st.version++; }
 
@@ -169,6 +172,15 @@ void setStringCounter(uint32_t n) { stringCounter = n; }
 void tick() {
     Audio::Event e;
     while (Audio::pollEvent(e)) {
+        if (sink) {
+            if (e.type == Audio::EV_LEVEL) {
+                st.levelDb = e.db;
+                if (e.db > st.peakHoldDb) st.peakHoldDb = e.db;
+                changed();
+            }
+            sink(e);
+            continue;
+        }
         switch (e.type) {
             case Audio::EV_SHOT:
                 if (st.isActive()) {

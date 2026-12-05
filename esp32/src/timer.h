@@ -3,6 +3,7 @@
 
 #include <functional>
 
+#include "audio.h"
 #include "models.h"
 
 enum class Phase : uint8_t { IDLE, WAITING, RUNNING, DONE };
@@ -49,4 +50,7 @@ const ShotString &lastString();
 
 void onStringFinished(std::function<void(const ShotString &)> cb);
 void setStringCounter(uint32_t n);
+
+// While a sink is set (counter and ISSF modes), every audio event goes to it instead of the timer.
+void setEventSink(std::function<void(const Audio::Event &)> sink);
 }  // namespace Timer
