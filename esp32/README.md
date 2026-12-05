@@ -15,6 +15,8 @@ phone app.
 - A microSD card (FAT32, 32 GB or smaller) to keep history. Without one, the timer still works but nothing is saved.
 - Optional: a 3.7 V LiPo on the battery header.
 
+**Screen speed:** the screen runs at 80 MHz, as in Waveshare's own factory firmware, for smoother scrolling. If the picture ever looks garbled, hold BOOT while you power on to start at the slower 40 MHz.
+
 ## Getting the firmware
 
 Every push to `main` that touches `esp32/` builds the firmware on GitHub.

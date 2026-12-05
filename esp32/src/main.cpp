@@ -13,7 +13,7 @@
 #include "webexport.h"
 
 static constexpr int SCREEN_W = 320, SCREEN_H = 480;
-static constexpr int BUF_LINES = 40;
+static constexpr int BUF_LINES = 80;  // one larger buffer: the SPI flush blocks, so a second one would not help
 
 // The LCD and the microSD card share one SPI bus, so the display goes through the Arduino SPI class.
 static Arduino_DataBus *bus =
@@ -42,7 +42,9 @@ void setup() {
     Serial.begin(115200);
     Board::begin();
 
-    gfx->begin(40000000);
+    // 80 MHz is what Waveshare's own factory firmware uses for this panel; it halves the time to push a
+    // frame, which is what limits scrolling. Hold BOOT while powering on to fall back to 40 MHz.
+    gfx->begin(Board::bootButtonPressed() ? 40000000 : 80000000);
     gfx->fillScreen(RGB565_BLACK);
 
     Storage::begin();  // after the display: the SD card shares its SPI bus
@@ -56,15 +58,16 @@ void setup() {
     lv_display_t *disp = lv_display_create(SCREEN_W, SCREEN_H);
     size_t bufBytes = SCREEN_W * BUF_LINES * 2;
     void *b1 = heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    void *b2 = heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(disp, flushCb);
-    lv_display_set_buffers(disp, b1, b2, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(disp, b1, nullptr, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
 
     lv_indev_t *indev = lv_indev_create();
     lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(indev, touchCb);
     lv_indev_set_long_press_time(indev, 600);
+    lv_timer_set_period(lv_indev_get_read_timer(indev), 10);  // read touch every 10 ms: drags track the finger
+    lv_indev_set_scroll_throw(indev, 6);                       // a little more glide after a flick (default 10)
 
     UI::begin(disp);
     lv_timer_handler();

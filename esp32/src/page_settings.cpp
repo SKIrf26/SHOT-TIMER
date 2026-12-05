@@ -258,7 +258,7 @@ static String subtitle(int i) {
             if (s.parEnabled && !s.parTimesSec.empty()) t += " · Par " + Fmt::joinNumbers(s.parTimesSec);
             return t;
         }
-        case 2: return "Threshold " + Fmt::db(s.thresholdDb) + " dB · gain " + String(s.micGainDb) + " dB · echo " + String(s.echoRejectMs) + " ms";
+        case 2: return "Sensitivity " + Fmt::db(s.thresholdDb) + " dB · mic +" + String(s.micGainDb) + " dB";
         case 3: {
             String t = s.longPressStop ? "Hold to stop" : "Tap to stop";
             if (s.autoStopSec) t += " · auto " + String(s.autoStopSec) + " s";
@@ -279,7 +279,7 @@ void build(lv_obj_t *pg) {
     lv_obj_set_scroll_dir(pg, LV_DIR_VER);
     for (int i = 0; i < N_ENTRIES; i++) {
         lv_obj_t *c = plain(pg);
-        lv_obj_set_size(c, LV_PCT(100), 52);
+        lv_obj_set_size(c, LV_PCT(100), 64);
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(c, P.surface, 0);
         lv_obj_set_style_radius(c, 10, 0);
@@ -289,11 +289,11 @@ void build(lv_obj_t *pg) {
         lv_obj_t *ic = label(c, ENTRIES[i].icon, &font_ui_20, P.primary);
         lv_obj_align(ic, LV_ALIGN_LEFT_MID, 0, 0);
         lv_obj_t *t = label(c, ENTRIES[i].title, &font_ui_16, P.onBg);
-        lv_obj_align(t, LV_ALIGN_TOP_LEFT, 34, 6);
+        lv_obj_align(t, LV_ALIGN_TOP_LEFT, 34, 10);
         menuSub[i] = label(c, "", &font_ui_14, P.onBgDim);
-        lv_obj_set_width(menuSub[i], 230);
+        lv_obj_set_size(menuSub[i], 230, lv_font_get_line_height(&font_ui_14));  // one line, ends in "..."
         lv_label_set_long_mode(menuSub[i], LV_LABEL_LONG_DOT);
-        lv_obj_align(menuSub[i], LV_ALIGN_BOTTOM_LEFT, 34, -6);
+        lv_obj_align(menuSub[i], LV_ALIGN_BOTTOM_LEFT, 34, -10);
         lv_obj_t *ar = label(c, LV_SYMBOL_RIGHT, &font_ui_16, P.onBgDim);
         lv_obj_align(ar, LV_ALIGN_RIGHT_MID, 0, 0);
         void (*fn)() = ENTRIES[i].open;
