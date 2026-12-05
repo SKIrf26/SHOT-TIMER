@@ -23,6 +23,9 @@ const Drill *current() {
 }
 
 static String parText(const Drill &d) { return d.par > 0 ? Fmt::t(d.par) + " s" : String("none"); }
+static String roundsShort(const Drill &d) {
+    return d.rounds == 0 ? String("dry fire") : String(d.rounds) + (d.rounds == 1 ? " round" : " rounds");
+}
 static String roundsText(const Drill &d) { return d.rounds ? String(d.rounds) : String("0 (dry fire)"); }
 
 String verdict(const Drill &d, const ShotString &s) {
@@ -85,9 +88,9 @@ static int cardCount(const Drill &d) { return stepCount(d) + 2; }  // overview, 
 static void fact(lv_obj_t *parent, const char *k, const String &v) {
     lv_obj_t *r = row(parent);
     lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_t *kl = label(r, k, &lv_font_montserrat_14, P.onBgDim);
+    lv_obj_t *kl = label(r, k, &font_ui_14, P.onBgDim);
     lv_obj_set_width(kl, 74);
-    lv_obj_t *vl = label(r, v.c_str(), &lv_font_montserrat_16, P.onBg);
+    lv_obj_t *vl = label(r, v.c_str(), &font_ui_16, P.onBg);
     lv_obj_set_flex_grow(vl, 1);
     lv_label_set_long_mode(vl, LV_LABEL_LONG_WRAP);
 }
@@ -102,7 +105,8 @@ static void showCard(int i) {
     String prog;
     if (L.card == 0) {
         prog = "Overview";
-        wrapLabel(L.content, d.summary, &lv_font_montserrat_20, P.onBg);
+        wrapLabel(L.content, d.summary, &font_ui_20, P.onBg);
+        divider(L.content);
         fact(L.content, "Distance", d.distance);
         fact(L.content, "Target", d.target);
         fact(L.content, "Rounds", roundsText(d));
@@ -111,14 +115,14 @@ static void showCard(int i) {
         fact(L.content, "Goal", d.goal);
     } else if (L.card <= steps) {
         prog = "Step " + String(L.card) + " of " + String(steps);
-        label(L.content, ("STEP " + String(L.card)).c_str(), &lv_font_montserrat_16, P.primary);
+        label(L.content, ("STEP " + String(L.card)).c_str(), &font_ui_16, P.primary);
         const char *t = d.steps[L.card - 1];
-        wrapLabel(L.content, t, strlen(t) < 80 ? &lv_font_montserrat_24 : &lv_font_montserrat_20, P.onBg);
+        wrapLabel(L.content, t, strlen(t) < 80 ? &font_ui_24 : &font_ui_20, P.onBg);
     } else {
         prog = "Coach's tip";
-        label(L.content, "COACH'S TIP", &lv_font_montserrat_16, P.primary);
-        wrapLabel(L.content, d.tip, &lv_font_montserrat_20, P.onBg);
-        wrapLabel(L.content, "Follow your range's rules, and wear eye and ear protection.", &lv_font_montserrat_14,
+        label(L.content, "COACH'S TIP", &font_ui_16, P.primary);
+        wrapLabel(L.content, d.tip, &font_ui_20, P.onBg);
+        wrapLabel(L.content, "Follow your range's rules, and wear eye and ear protection.", &font_ui_14,
                   P.onBgDim);
     }
     lv_label_set_text(L.progress, (prog + "   ·   " + String(L.card + 1) + "/" + String(total)).c_str());
@@ -146,12 +150,13 @@ static void openLesson(int index) {
         L.content = L.progress = L.prev = L.next = nullptr;
     });
 
-    L.progress = label(body, "", &lv_font_montserrat_14, P.onBgDim);
+    L.progress = label(body, "", &font_ui_14, P.onBgDim);
     lv_obj_set_width(L.progress, LV_PCT(100));
     lv_obj_set_style_text_align(L.progress, LV_TEXT_ALIGN_CENTER, 0);
 
     lv_obj_t *c = card(body);
-    lv_obj_set_height(c, 252);
+    lv_obj_set_height(c, LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(c, 252, 0);
     lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(c, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
@@ -161,7 +166,7 @@ static void openLesson(int index) {
         else if (dir == LV_DIR_RIGHT) showCard(L.card - 1);
     });
     L.content = plain(c);
-    lv_obj_set_size(L.content, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_size(L.content, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_remove_flag(L.content, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(L.content, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_set_flex_flow(L.content, LV_FLEX_FLOW_COLUMN);
@@ -169,16 +174,16 @@ static void openLesson(int index) {
 
     lv_obj_t *nav = row(body, 52);
     lv_obj_set_style_pad_column(nav, 8, 0);
-    L.prev = button(nav, LV_SYMBOL_LEFT " Prev", P.surfaceVar, P.onBg, &lv_font_montserrat_20,
+    L.prev = button(nav, LV_SYMBOL_LEFT " Prev", P.surfaceVar, P.onBg, &font_ui_20,
                     [] { showCard(L.card - 1); });
     lv_obj_set_height(L.prev, 52);
     lv_obj_set_flex_grow(L.prev, 1);
-    L.next = button(nav, "Next " LV_SYMBOL_RIGHT, P.primary, P.onPrimary, &lv_font_montserrat_20,
+    L.next = button(nav, "Next " LV_SYMBOL_RIGHT, P.primary, P.onPrimary, &font_ui_20,
                     [] { showCard(L.card + 1); });
     lv_obj_set_height(L.next, 52);
     lv_obj_set_flex_grow(L.next, 1);
 
-    lv_obj_t *run = button(body, LV_SYMBOL_PLAY "  Run this drill", P.go, lv_color_white(), &lv_font_montserrat_20,
+    lv_obj_t *run = button(body, LV_SYMBOL_PLAY "  Run this drill", P.go, lv_color_white(), &font_ui_20,
                            [] { runDrill(L.index); });
     lv_obj_set_size(run, LV_PCT(100), 56);
 
@@ -194,7 +199,7 @@ static void buildList(lv_obj_t *pg) {
     for (int k = 0; k < 2; k++) {
         bool sel = (int)kind == k;
         lv_obj_t *b = button(tabs, k == 0 ? "Pistol" : "Rifle", sel ? P.primary : P.surface,
-                             sel ? P.onPrimary : P.onBg, &lv_font_montserrat_20, nullptr);
+                             sel ? P.onPrimary : P.onBg, &font_ui_20, nullptr);
         lv_obj_set_height(b, 44);
         lv_obj_set_flex_grow(b, 1);
         on(b, LV_EVENT_CLICKED, [k](lv_event_t *) {
@@ -208,7 +213,7 @@ static void buildList(lv_obj_t *pg) {
     lv_obj_set_width(list, LV_PCT(100));
     lv_obj_set_flex_grow(list, 1);
     wrapLabel(list, "Tap a drill for its step-by-step lesson, then run it on the timer with its par.",
-              &lv_font_montserrat_14, P.onBgDim);
+              &font_ui_14, P.onBgDim);
     int n;
     const Drill *ds = Drills::list(kind, n);
     for (int i = 0; i < n; i++) {
@@ -218,16 +223,15 @@ static void buildList(lv_obj_t *pg) {
         lv_obj_t *r = row(c);
         lv_obj_set_style_pad_column(r, 10, 0);
         lv_obj_remove_flag(r, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *num = label(r, String(i + 1).c_str(), &lv_font_montserrat_20, P.primary);
+        lv_obj_t *num = label(r, String(i + 1).c_str(), &font_ui_20, P.primary);
         lv_obj_set_width(num, 28);
-        lv_obj_t *name = label(r, d.name, &lv_font_montserrat_20, P.onBg);
+        lv_obj_t *name = label(r, d.name, &font_ui_20, P.onBg);
         lv_obj_set_flex_grow(name, 1);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-        lv_obj_t *sm = wrapLabel(c, d.summary, &lv_font_montserrat_14, P.onBg);
+        lv_obj_t *sm = wrapLabel(c, d.summary, &font_ui_14, P.onBg);
         lv_obj_remove_flag(sm, LV_OBJ_FLAG_CLICKABLE);
-        String meta = String(d.distance) + "  ·  " + (d.rounds ? String(d.rounds) + " rds" : String("dry fire")) +
-                      "  ·  par " + parText(d);
-        lv_obj_t *ml = wrapLabel(c, meta.c_str(), &lv_font_montserrat_12, P.onBgDim);
+        String meta = String(d.distance) + "  ·  " + roundsShort(d) + "  ·  " + (d.par > 0 ? "par " + Fmt::t(d.par) + " s" : String("untimed"));
+        lv_obj_t *ml = wrapLabel(c, meta.c_str(), &font_ui_14, P.onBgDim);
         lv_obj_remove_flag(ml, LV_OBJ_FLAG_CLICKABLE);
         on(c, LV_EVENT_CLICKED, [i](lv_event_t *) { openLesson(i); });
     }
@@ -239,17 +243,17 @@ static void buildRunner(lv_obj_t *pg) {
     lv_obj_t *top = row(pg, 44);
     lv_obj_set_style_pad_hor(top, 6, 0);
     lv_obj_set_style_pad_column(top, 6, 0);
-    lv_obj_t *back = button(top, LV_SYMBOL_LEFT " Drills", P.surface, P.onBg, &lv_font_montserrat_16, [] {
+    lv_obj_t *back = button(top, LV_SYMBOL_LEFT " Drills", P.surface, P.onBg, &font_ui_16, [] {
         if (TimerPage::busy()) return;
         restoreSettings();
         running = -1;
         rebuildSoon();
     });
     lv_obj_set_size(back, 92, 40);
-    lv_obj_t *name = label(top, d.name, &lv_font_montserrat_20, P.onBg);
+    lv_obj_t *name = label(top, d.name, &font_ui_20, P.onBg);
     lv_obj_set_flex_grow(name, 1);
     lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-    lv_obj_t *lesson = button(top, "Lesson", P.surface, P.onBg, &lv_font_montserrat_16, [] {
+    lv_obj_t *lesson = button(top, "Lesson", P.surface, P.onBg, &font_ui_16, [] {
         if (!TimerPage::busy()) openLesson(running);
     });
     lv_obj_set_size(lesson, 76, 40);

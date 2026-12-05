@@ -23,11 +23,11 @@ static void updateWifiCard() {
         return;
     }
     lv_obj_remove_flag(wifiCard, LV_OBJ_FLAG_HIDDEN);
-    label(wifiCard, LV_SYMBOL_WIFI "  Wi-Fi export is on", &lv_font_montserrat_16, P.primary);
+    label(wifiCard, LV_SYMBOL_WIFI "  Wi-Fi export is on", &font_ui_16, P.primary);
     String t = "1. Join network " + WebExport::ssid() + "\n    password " + WebExport::password() + "\n2. Open " +
                WebExport::url();
-    wrapLabel(wifiCard, t.c_str(), &lv_font_montserrat_16, P.onBg);
-    lv_obj_t *b = button(wifiCard, "Turn off Wi-Fi", P.surfaceVar, P.onBg, &lv_font_montserrat_16, [] {
+    wrapLabel(wifiCard, t.c_str(), &font_ui_16, P.onBg);
+    lv_obj_t *b = button(wifiCard, "Turn off Wi-Fi", P.surfaceVar, P.onBg, &font_ui_16, [] {
         WebExport::stop();
         lv_async_call([](void *) { updateWifiCard(); }, nullptr);
     });
@@ -49,13 +49,13 @@ void build(lv_obj_t *pg) {
         filter = lv_dropdown_get_selected(dd);
         refresh();
     });
-    lv_obj_t *wifi = button(hdr, LV_SYMBOL_WIFI, P.primary, P.onPrimary, &lv_font_montserrat_20, [] {
+    lv_obj_t *wifi = button(hdr, LV_SYMBOL_WIFI, P.primary, P.onPrimary, &font_ui_20, [] {
         if (WebExport::running()) return;
         WebExport::start();
         updateWifiCard();
     });
     lv_obj_set_size(wifi, 56, 42);
-    lv_obj_t *csv = button(hdr, LV_SYMBOL_SD_CARD, P.surfaceVar, P.onBg, &lv_font_montserrat_20, [] {
+    lv_obj_t *csv = button(hdr, LV_SYMBOL_SD_CARD, P.surfaceVar, P.onBg, &font_ui_20, [] {
         if (Storage::exportCsv()) toast("Saved history.csv, uspsa.csv, ipsc.csv and issf.csv in /stagetimer on the SD card.");
         else toast("No SD card found.");
     });
@@ -103,7 +103,7 @@ static void matchSummary(const char *key) {
     for (size_t i = 0; i < order.size() && i < 3; i++) {
         const Tot &t = tots[order[i]];
         lv_obj_t *c = card(list);
-        label(c, order[i].c_str(), &lv_font_montserrat_16, P.primary);
+        label(c, order[i].c_str(), &font_ui_16, P.primary);
         String line;
         if (strcmp(key, "issf") == 0)
             line = String(t.stages) + " series · " + String(t.shots) + " shots · total " + Fmt::num(t.score) +
@@ -113,7 +113,7 @@ static void matchSummary(const char *key) {
             snprintf(hf, sizeof hf, "%.4f", t.stages ? t.hfSum / t.stages : 0.0);
             line = String(t.stages) + " stages · " + String(t.points) + " pts · " + Fmt::t(t.time) + " s\nAverage hit factor " + hf;
         }
-        wrapLabel(c, line.c_str(), &lv_font_montserrat_14, P.onBg);
+        wrapLabel(c, line.c_str(), &font_ui_14, P.onBg);
     }
 }
 
@@ -128,7 +128,7 @@ void refresh() {
         if (filter && s.discipline != key) continue;
         if (++shown > 100) break;  // keep the screen quick; the Wi-Fi page lists everything
         lv_obj_t *c = plain(list);
-        lv_obj_set_size(c, LV_PCT(100), 60);
+        lv_obj_set_size(c, LV_PCT(100), 64);
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(c, P.surface, 0);
         lv_obj_set_style_radius(c, 10, 0);
@@ -137,10 +137,10 @@ void refresh() {
         lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
         String title = s.discipline == "issf" ? "Series " + String(s.seriesNo) + " · " + Fmt::num(s.timeLimitSec) + " s"
                                               : s.title();
-        lv_obj_t *name = label(c, title.c_str(), &lv_font_montserrat_20, P.onBg);
-        lv_obj_set_width(name, 190);
+        lv_obj_t *name = label(c, title.c_str(), &font_ui_20, P.onBg);
+        lv_obj_set_size(name, 180, 26);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-        lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, 7);
+        lv_obj_align(name, LV_ALIGN_TOP_LEFT, 0, 8);
         String sub;
         if (s.discipline != "timer") {
             sub = s.discipline;
@@ -149,10 +149,10 @@ void refresh() {
         }
         sub += String(s.shots.size()) + " shots";
         if (s.createdAt > 0) sub += " · " + s.dateText();
-        lv_obj_t *sl = label(c, sub.c_str(), &lv_font_montserrat_12, P.onBgDim);
-        lv_obj_set_width(sl, 200);
+        lv_obj_t *sl = label(c, sub.c_str(), &font_ui_14, P.onBgDim);
+        lv_obj_set_size(sl, LV_PCT(100), 18);
         lv_label_set_long_mode(sl, LV_LABEL_LONG_DOT);
-        lv_obj_align(sl, LV_ALIGN_BOTTOM_LEFT, 0, -7);
+        lv_obj_align(sl, LV_ALIGN_BOTTOM_LEFT, 0, -8);
         String right;
         if (s.isPractical() && s.scored) {
             char hf[16];
@@ -160,8 +160,8 @@ void refresh() {
             right = String("HF ") + hf;
         } else if (s.discipline == "issf" && s.hasPoints) right = Fmt::num(s.points) + " pts";
         else right = Fmt::t(s.rawTime()) + " s";
-        lv_obj_t *tm = label(c, right.c_str(), &lv_font_montserrat_20, P.primary);
-        lv_obj_align(tm, LV_ALIGN_RIGHT_MID, 0, 0);
+        lv_obj_t *tm = label(c, right.c_str(), &font_ui_20, P.primary);
+        lv_obj_align(tm, LV_ALIGN_TOP_RIGHT, 0, 9);
         String id = s.id;
         on(c, LV_EVENT_CLICKED, [id](lv_event_t *) {
             const ShotString *x = Storage::get(id);
@@ -170,7 +170,7 @@ void refresh() {
     }
     if (!shown) {
         wrapLabel(list, Storage::sdOk() ? "Nothing here yet." : "Nothing here yet. Insert a microSD card to keep history.",
-                  &lv_font_montserrat_16, P.onBgDim);
+                  &font_ui_16, P.onBgDim);
     }
     shownCount = Storage::version();
 }

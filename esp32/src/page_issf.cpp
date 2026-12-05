@@ -173,7 +173,7 @@ static void showIdle() {
     String h = String(issfEventLabel(S().issfEvent)) + (S().matchName.length() ? " · " + S().matchName : String(""));
     lv_label_set_text(hdr, h.c_str());
     String bigT = "Series " + String(seriesIdx + 1);
-    lv_obj_set_style_text_font(big, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_font(big, &font_ui_48, 0);
     lv_label_set_text(big, bigT.c_str());
     String st;
     if (c.windows > 1) st = "5 x (7 s red, 3 s green), one shot each";
@@ -192,7 +192,7 @@ static void showIdle() {
 
 static void showDone(bool full) {
     setBg(P.bg, P.onBg);
-    lv_obj_set_style_text_font(big, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_font(big, &font_ui_48, 0);
     lv_label_set_text(big, (String(shots.size()) + " shots").c_str());
     String st = late ? String(late) + " late (outside the green)" : String("none late");
     lv_label_set_text(sub, st.c_str());
@@ -213,7 +213,7 @@ static void showDone(bool full) {
     scoreText = "";
     textField(resultBox, "Score for this series (optional)", "", true, [](const char *t) { scoreText = t; });
     lv_obj_t *r = row(resultBox, 52);
-    lv_obj_t *redo = button(r, "Redo", P.surfaceVar, P.onBg, &lv_font_montserrat_16, [] {
+    lv_obj_t *redo = button(r, "Redo", P.surfaceVar, P.onBg, &font_ui_16, [] {
         lv_async_call(
             [](void *) {
                 hideKeyboard();
@@ -223,7 +223,7 @@ static void showDone(bool full) {
             nullptr);
     });
     lv_obj_set_size(redo, 80, 48);
-    lv_obj_t *save = button(r, "Save & next", P.primary, P.onPrimary, &lv_font_montserrat_20, [] {
+    lv_obj_t *save = button(r, "Save & next", P.primary, P.onPrimary, &font_ui_20, [] {
         lv_async_call(
             [](void *) {
                 hideKeyboard();
@@ -248,21 +248,21 @@ void build(lv_obj_t *pg) {
     lv_obj_set_style_pad_all(pg, 10, 0);
     lv_obj_set_style_pad_row(pg, 8, 0);
 
-    hdr = label(pg, "", &lv_font_montserrat_14, P.onBgDim);
+    hdr = label(pg, "", &font_ui_14, P.onBgDim);
     lv_obj_set_width(hdr, LV_PCT(100));
     lv_obj_set_style_text_align(hdr, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(hdr, LV_LABEL_LONG_DOT);
-    big = label(pg, "", &lv_font_montserrat_48, P.onBg);
+    big = label(pg, "", &font_ui_48, P.onBg);
     lv_obj_set_style_pad_top(big, 16, 0);
-    sub = label(pg, "", &lv_font_montserrat_20, P.onBg);
+    sub = label(pg, "", &font_ui_20, P.onBg);
     lv_obj_set_width(sub, LV_PCT(100));
     lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(sub, LV_LABEL_LONG_WRAP);
-    info = label(pg, "", &lv_font_montserrat_14, P.onBgDim);
+    info = label(pg, "", &font_ui_14, P.onBgDim);
     lv_obj_set_width(info, LV_PCT(100));
     lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(info, LV_LABEL_LONG_WRAP);
-    shotsLbl = label(pg, "", &lv_font_montserrat_16, P.onBg);
+    shotsLbl = label(pg, "", &font_ui_16, P.onBg);
     lv_obj_set_width(shotsLbl, LV_PCT(100));
     lv_obj_set_style_text_align(shotsLbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(shotsLbl, LV_LABEL_LONG_WRAP);
@@ -271,7 +271,7 @@ void build(lv_obj_t *pg) {
     lv_obj_set_flex_grow(sp, 1);
 
     btnRow = row(pg, 72);
-    mainBtn = button(btnRow, "START SERIES", P.go, lv_color_white(), &lv_font_montserrat_24, nullptr);
+    mainBtn = button(btnRow, "START SERIES", P.go, lv_color_white(), &font_ui_24, nullptr);
     lv_obj_set_height(mainBtn, 72);
     lv_obj_set_flex_grow(mainBtn, 1);
     on(mainBtn, LV_EVENT_SHORT_CLICKED, [](lv_event_t *) {
@@ -283,7 +283,7 @@ void build(lv_obj_t *pg) {
     on(mainBtn, LV_EVENT_LONG_PRESSED, [](lv_event_t *) {
         if (busy()) abortSeries();
     });
-    sideBtn = button(btnRow, LV_SYMBOL_RIGHT, P.surfaceVar, P.onBg, &lv_font_montserrat_20, [] {
+    sideBtn = button(btnRow, LV_SYMBOL_RIGHT, P.surfaceVar, P.onBg, &font_ui_20, [] {
         if (ph != Ph::IDLE) return;
         seriesIdx = (seriesIdx + 1) % course(S().issfEvent).series;
         shownPh = Ph::DONE;

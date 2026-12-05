@@ -230,7 +230,7 @@ lv_obj_t *textField(lv_obj_t *parent, const char *placeholder, const String &val
     lv_textarea_set_placeholder_text(ta, placeholder);
     lv_textarea_set_text(ta, value.c_str());
     lv_obj_set_width(ta, LV_PCT(100));
-    lv_obj_set_style_text_font(ta, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(ta, &font_ui_20, 0);
     if (numeric) lv_textarea_set_accepted_chars(ta, "0123456789., ");
     on(ta, LV_EVENT_CLICKED, [ta, numeric](lv_event_t *) {
         ensureKeyboard();
@@ -291,10 +291,10 @@ lv_obj_t *openOverlay(const char *title, std::function<void()> onClose, lv_obj_t
     lv_obj_set_style_bg_opa(top, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(top, P.surface, 0);
     lv_obj_set_style_pad_hor(top, 6, 0);
-    lv_obj_t *back = button(top, LV_SYMBOL_LEFT, P.surfaceVar, P.onBg, &lv_font_montserrat_20,
+    lv_obj_t *back = button(top, LV_SYMBOL_LEFT, P.surfaceVar, P.onBg, &font_ui_20,
                             [] { lv_async_call([](void *) { closeOverlay(); }, nullptr); });
     lv_obj_set_size(back, 48, 42);
-    lv_obj_t *t = label(top, title, &lv_font_montserrat_20, P.onBg);
+    lv_obj_t *t = label(top, title, &font_ui_20, P.onBg);
     lv_obj_set_flex_grow(t, 1);
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
     if (headerRight) *headerRight = top;
@@ -314,7 +314,7 @@ void toast(const char *msg) {
         lv_obj_set_style_radius(toastObj, 10, 0);
         lv_obj_set_width(toastObj, 290);
         lv_label_set_long_mode(toastObj, LV_LABEL_LONG_WRAP);
-        lv_obj_set_style_text_font(toastObj, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_font(toastObj, &font_ui_16, 0);
         lv_obj_align(toastObj, LV_ALIGN_BOTTOM_MID, 0, -96);
     }
     lv_obj_set_style_bg_color(toastObj, P.onBg, 0);
@@ -347,7 +347,7 @@ void confirm(const char *title, const char *text, const char *okText, std::funct
 // ------------------------------------------------------------------ settings rows
 
 lv_obj_t *section(lv_obj_t *parent, const char *title) {
-    lv_obj_t *l = label(parent, title, &lv_font_montserrat_16, P.primary);
+    lv_obj_t *l = label(parent, title, &font_ui_16, P.primary);
     lv_obj_set_style_pad_top(l, 8, 0);
     return l;
 }
@@ -355,8 +355,8 @@ lv_obj_t *section(lv_obj_t *parent, const char *title) {
 static lv_obj_t *titleBlock(lv_obj_t *parent, const char *title, const char *hint) {
     lv_obj_t *c = column(parent);
     lv_obj_set_style_pad_row(c, 2, 0);
-    wrapLabel(c, title, &lv_font_montserrat_16, P.onBg);
-    if (hint) wrapLabel(c, hint, &lv_font_montserrat_12, P.onBgDim);
+    wrapLabel(c, title, &font_ui_16, P.onBg);
+    if (hint) wrapLabel(c, hint, &font_ui_14, P.onBgDim);
     return c;
 }
 
@@ -366,12 +366,12 @@ lv_obj_t *stepper(lv_obj_t *parent, const char *title, const char *hint, float *
     lv_obj_set_style_pad_row(box, 6, 0);
     titleBlock(box, title, hint);
     lv_obj_t *r = row(box, 46);
-    lv_obj_t *minus = button(r, LV_SYMBOL_MINUS, P.surfaceVar, P.onBg, &lv_font_montserrat_20, nullptr);
+    lv_obj_t *minus = button(r, LV_SYMBOL_MINUS, P.surfaceVar, P.onBg, &font_ui_20, nullptr);
     lv_obj_set_size(minus, 64, 44);
-    lv_obj_t *val = label(r, fmt(*value).c_str(), &lv_font_montserrat_24, P.onBg);
+    lv_obj_t *val = label(r, fmt(*value).c_str(), &font_ui_24, P.onBg);
     lv_obj_set_flex_grow(val, 1);
     lv_obj_set_style_text_align(val, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_t *plus = button(r, LV_SYMBOL_PLUS, P.surfaceVar, P.onBg, &lv_font_montserrat_20, nullptr);
+    lv_obj_t *plus = button(r, LV_SYMBOL_PLUS, P.surfaceVar, P.onBg, &font_ui_20, nullptr);
     lv_obj_set_size(plus, 64, 44);
     auto change = [=](float d) {
         float v = *value + d;
@@ -429,10 +429,10 @@ lv_obj_t *dropdownRow(lv_obj_t *parent, const char *title, const char *options, 
                       std::function<void(int)> changed) {
     lv_obj_t *box = column(parent);
     lv_obj_set_style_pad_row(box, 6, 0);
-    label(box, title, &lv_font_montserrat_16, P.onBg);
+    label(box, title, &font_ui_16, P.onBg);
     lv_obj_t *dd = lv_dropdown_create(box);
     lv_obj_set_width(dd, LV_PCT(100));
-    lv_obj_set_style_text_font(dd, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(dd, &font_ui_20, 0);
     lv_dropdown_set_options(dd, options);
     lv_dropdown_set_selected(dd, selected);
     on(dd, LV_EVENT_VALUE_CHANGED, [dd, changed](lv_event_t *) { changed((int)lv_dropdown_get_selected(dd)); });

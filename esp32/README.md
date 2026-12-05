@@ -125,6 +125,8 @@ or the volume is very low), the times are still recorded but may be off by a few
 | `src/storage.cpp` | Settings in flash, strings on the SD card |
 | `src/ui.cpp` | Top bar, page switching, mode menu |
 | `src/page_*.cpp` | Screens: timer, counter, ISSF, drills, review and scoring, history, settings |
+| `src/font_ui_*.c` | Inter (SIL Open Font License, see `fonts/`) with the LVGL symbols, generated with lv_font_conv |
+| `sim/` | PC preview: builds the real screens on a PC and saves screenshots (`sim/run.sh`) |
 | `src/drills.cpp` | The 40 practice drills, written as step-by-step lessons |
 | `src/ui_common.cpp` | Shared widgets: steppers, switches, overlays, keyboard, meter |
 | `src/webexport.cpp` | Wi-Fi hotspot, export page and clock sync |

@@ -19,9 +19,9 @@ static String summary() {
     if (s.appMode == AppMode::DRILLS) {
         const Drill *d = DrillsPage::current();
         if (!d) return "";
-        out = String(d->distance) + " · " + (d->rounds ? String(d->rounds) + " rds" : String("dry fire"));
+        out = String(d->distance) + " · " + (d->rounds ? String(d->rounds) + (d->rounds == 1 ? " round" : " rounds") : String("dry fire"));
         out += d->par > 0 ? " · par " + Fmt::t(d->par) + " s" : String(" · no par");
-        return out + "\nStart: " + d->start;
+        return out;
     }
     if (s.appMode == AppMode::USPSA || s.appMode == AppMode::IPSC) {
         bool u = s.appMode == AppMode::USPSA;
@@ -63,7 +63,7 @@ void build(lv_obj_t *pg) {
     lv_obj_set_style_pad_all(pg, 8, 0);
     lv_obj_set_style_pad_row(pg, 4, 0);
 
-    tSummary = label(pg, "", &lv_font_montserrat_12, P.onBgDim);
+    tSummary = label(pg, "", &font_ui_14, P.onBgDim);
     lv_obj_set_width(tSummary, LV_PCT(100));
     lv_obj_set_style_text_align(tSummary, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(tSummary, LV_LABEL_LONG_WRAP);
@@ -80,14 +80,14 @@ void build(lv_obj_t *pg) {
         lv_obj_set_size(c, 96, LV_SIZE_CONTENT);
         lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        label(c, name, &lv_font_montserrat_12, P.onBgDim);
+        label(c, name, &font_ui_12, P.onBgDim);
         *val = label(c, "--", &font_mono_26, P.onBg);
     };
     stat("SHOTS", &tShots);
     stat("FIRST", &tFirst);
     stat("SPLIT", &tSplit);
 
-    tInfo = label(pg, "", &lv_font_montserrat_14, P.onBgDim);
+    tInfo = label(pg, "", &font_ui_14, P.onBgDim);
     lv_obj_set_width(tInfo, LV_PCT(100));
     lv_obj_set_style_text_align(tInfo, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(tInfo, LV_LABEL_LONG_WRAP);
@@ -101,7 +101,7 @@ void build(lv_obj_t *pg) {
     lv_obj_set_scroll_dir(tList, LV_DIR_VER);
 
     lv_obj_t *bottom = row(pg, 72);
-    tStart = button(bottom, "START", P.go, lv_color_white(), &lv_font_montserrat_28, nullptr);
+    tStart = button(bottom, "START", P.go, lv_color_white(), &font_ui_28, nullptr);
     lv_obj_set_height(tStart, 72);
     lv_obj_set_flex_grow(tStart, 1);
     on(tStart, LV_EVENT_SHORT_CLICKED, [](lv_event_t *) { startOrStop(false); });
@@ -109,7 +109,7 @@ void build(lv_obj_t *pg) {
         if (Timer::state().phase == Phase::RUNNING) startOrStop(true);
     });
     bool practical = S().appMode == AppMode::USPSA || S().appMode == AppMode::IPSC;
-    tReview = button(bottom, practical ? "Score" : "Review", P.surfaceVar, P.onBg, &lv_font_montserrat_20,
+    tReview = button(bottom, practical ? "Score" : "Review", P.surfaceVar, P.onBg, &font_ui_20,
                      [] { Review::open(Timer::lastString()); });
     lv_obj_set_size(tReview, 104, 72);
     lv_obj_add_flag(tReview, LV_OBJ_FLAG_HIDDEN);
@@ -122,12 +122,12 @@ static void addShotRow(lv_obj_t *list, const std::vector<Shot> &shots, size_t i)
     lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_set_style_border_width(r, 1, 0);
     lv_obj_set_style_border_color(r, P.divider, 0);
-    lv_obj_t *n = label(r, ("#" + String(i + 1)).c_str(), &lv_font_montserrat_16, P.onBgDim);
+    lv_obj_t *n = label(r, ("#" + String(i + 1)).c_str(), &font_ui_16, P.onBgDim);
     lv_obj_set_width(n, 48);
     lv_obj_t *t = label(r, Fmt::t(shots[i].timeSec).c_str(), &font_mono_26, P.onBg);
     lv_obj_set_width(t, 120);
     String sp = i == 0 ? String("first") : "+" + Fmt::t(shots[i].timeSec - shots[i - 1].timeSec);
-    lv_obj_t *s = label(r, sp.c_str(), i == 0 ? &lv_font_montserrat_16 : &font_mono_26, P.onBgDim);
+    lv_obj_t *s = label(r, sp.c_str(), i == 0 ? &font_ui_16 : &font_mono_26, P.onBgDim);
     lv_obj_set_flex_grow(s, 1);
     lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_RIGHT, 0);
 }
@@ -144,14 +144,14 @@ void update() {
 
     double lastShot = st.shots.empty() ? -1 : st.shots.back().timeSec;
     if (st.phase == Phase::WAITING) {
-        lv_obj_set_style_text_font(tBig, &lv_font_montserrat_48, 0);
+        lv_obj_set_style_text_font(tBig, &font_ui_48, 0);
         lv_obj_set_style_text_color(tBig, P.secondary, 0);
         lv_obj_set_style_pad_top(tBig, 24, 0);
         lv_label_set_text(tBig, "STANDBY");
     } else {
         double v = st.phase == Phase::RUNNING ? (lastShot >= 0 ? lastShot : st.elapsedSec) : (lastShot >= 0 ? lastShot : 0);
         bool big = v < 100;
-        lv_obj_set_style_text_font(tBig, big ? &font_mono_96 : &lv_font_montserrat_48, 0);
+        lv_obj_set_style_text_font(tBig, big ? &font_mono_96 : &font_ui_48, 0);
         lv_obj_set_style_pad_top(tBig, big ? 0 : 24, 0);
         lv_obj_set_style_text_color(tBig, (st.phase == Phase::RUNNING && lastShot < 0) ? P.onBgDim : P.onBg, 0);
         lv_label_set_text(tBig, Fmt::t(v).c_str());
@@ -172,7 +172,7 @@ void update() {
     } else if (st.phase == Phase::DONE && S().appMode == AppMode::DRILLS && DrillsPage::current()) {
         info = DrillsPage::verdict(*DrillsPage::current(), Timer::lastString());
         infoColor = info.startsWith("PASS") ? P.go : (info.startsWith("Done") ? P.onBg : P.error);
-        lv_obj_set_style_text_font(tInfo, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_font(tInfo, &font_ui_20, 0);
     } else if (st.phase == Phase::DONE && !st.beepSynced && Timer::lastString().mode != StartMode::LISTEN) {
         info = "The mic didn't clearly hear the start beep. Times may be off by a few hundredths.";
         infoColor = P.error;
@@ -182,7 +182,7 @@ void update() {
     } else if (WebExport::running()) {
         info = "Wi-Fi export is on";
     }
-    if (st.phase != Phase::DONE) lv_obj_set_style_text_font(tInfo, &lv_font_montserrat_14, 0);
+    if (st.phase != Phase::DONE) lv_obj_set_style_text_font(tInfo, &font_ui_14, 0);
     lv_label_set_text(tInfo, info.c_str());
     lv_obj_set_style_text_color(tInfo, infoColor, 0);
 
@@ -191,6 +191,12 @@ void update() {
     if (st.shotsVersion != shownShotsVersion) {
         lv_obj_clean(tList);
         for (size_t i = n; i-- > 0;) addShotRow(tList, st.shots, i);
+        if (n == 0 && !st.isActive() && S().appMode != AppMode::DRILLS) {
+            lv_obj_t *h = wrapLabel(tList, "Press START or the BOOT button to begin.",
+                                    &font_ui_14, P.onBgDim);
+            lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_style_pad_top(h, 24, 0);
+        }
         shownShotsVersion = st.shotsVersion;
     }
 
@@ -199,11 +205,11 @@ void update() {
     if (st.isActive()) {
         lv_obj_set_style_bg_color(tStart, P.stop, 0);
         lv_label_set_text(sl, hold ? "HOLD TO STOP" : "STOP");
-        lv_obj_set_style_text_font(sl, hold ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0);
+        lv_obj_set_style_text_font(sl, hold ? &font_ui_24 : &font_ui_28, 0);
     } else {
         lv_obj_set_style_bg_color(tStart, P.go, 0);
         lv_label_set_text(sl, st.phase == Phase::DONE ? "START AGAIN" : "START");
-        lv_obj_set_style_text_font(sl, st.phase == Phase::DONE ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0);
+        lv_obj_set_style_text_font(sl, st.phase == Phase::DONE ? &font_ui_24 : &font_ui_28, 0);
     }
     if (st.phase == Phase::DONE) lv_obj_remove_flag(tReview, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(tReview, LV_OBJ_FLAG_HIDDEN);

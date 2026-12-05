@@ -24,13 +24,13 @@ static void openMatch() {
     lv_obj_t *b = openOverlay("Mode & match");
     TimerSettings &s = S();
     lv_obj_t *mb = button(b, (String("Mode: ") + appModeLabel(s.appMode) + "  " LV_SYMBOL_RIGHT).c_str(), P.surfaceVar,
-                          P.onBg, &lv_font_montserrat_16, [] { lv_async_call([](void *) { ModeMenu::open(); }, nullptr); });
+                          P.onBg, &font_ui_16, [] { lv_async_call([](void *) { ModeMenu::open(); }, nullptr); });
     lv_obj_set_size(mb, LV_PCT(100), 48);
 
     section(b, "Match or session");
-    wrapLabel(b, "Strings and series are grouped under this name in History and in the exports.", &lv_font_montserrat_12,
+    wrapLabel(b, "Strings and series are grouped under this name in History and in the exports.", &font_ui_14,
               P.onBgDim);
-    textField(b, "Match name (e.g. Club match Dec 6)", s.matchName, false, [](const char *t) {
+    textField(b, "Match name", s.matchName, false, [](const char *t) {
         S().matchName = String(t);
         settingsChanged();
     });
@@ -90,12 +90,12 @@ static void openStart() {
         stepper(b, "Delay", nullptr, &s.fixedDelaySec, 0.5f, 0.5f, 30, fmtSec);
     } else if (s.startMode == StartMode::LISTEN) {
         wrapLabel(b, "No beep: the clock starts when you press START. Use this to time someone else's start signal.",
-                  &lv_font_montserrat_14, P.onBgDim);
+                  &font_ui_14, P.onBgDim);
     }
 
     section(b, "Par times");
     switchRow(b, "Par beeps", "Beeps at set times after the start.", &s.parEnabled);
-    wrapLabel(b, "Times in seconds, separated by commas. For example 3.5 or 2, 5, 8.", &lv_font_montserrat_12, P.onBgDim);
+    wrapLabel(b, "Times in seconds, separated by commas. For example 3.5 or 2, 5, 8.", &font_ui_14, P.onBgDim);
     textField(b, "Par times", Fmt::joinNumbers(s.parTimesSec), true, [](const char *txt) {
         S().parTimesSec = Fmt::parseNumbers(String(txt));
         settingsChanged();
@@ -128,15 +128,15 @@ static void openDetection() {
     TimerSettings &s = S();
 
     lv_obj_t *c = card(b);
-    label(c, "Live mic level", &lv_font_montserrat_16, P.onBg);
+    label(c, "Live mic level", &font_ui_16, P.onBg);
     dMeter = meter(c, &dThr);
     lv_obj_t *r = row(c, 40);
-    dLoudest = label(r, "", &lv_font_montserrat_14, P.onBg);
+    dLoudest = label(r, "", &font_ui_14, P.onBg);
     lv_obj_set_flex_grow(dLoudest, 1);
-    lv_obj_t *reset = button(r, "Reset", P.surfaceVar, P.onBg, &lv_font_montserrat_14, [] { Timer::resetPeak(); });
+    lv_obj_t *reset = button(r, "Reset", P.surfaceVar, P.onBg, &font_ui_14, [] { Timer::resetPeak(); });
     lv_obj_set_size(reset, 70, 36);
     wrapLabel(c, "The line is the threshold. The bar turns red above it. Detections counts what would register as a shot.",
-              &lv_font_montserrat_12, P.onBgDim);
+              &font_ui_14, P.onBgDim);
 
     section(b, "Presets");
     lv_obj_t *pr = row(b, 64);
@@ -149,8 +149,8 @@ static void openDetection() {
         lv_obj_set_flex_flow(pb, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(pb, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_all(pb, 2, 0);
-        label(pb, PRESETS[i].name, &lv_font_montserrat_16, P.onBg);
-        lv_obj_t *h = label(pb, PRESETS[i].hint, &lv_font_montserrat_12, P.onBgDim);
+        label(pb, PRESETS[i].name, &font_ui_16, P.onBg);
+        lv_obj_t *h = label(pb, PRESETS[i].hint, &font_ui_12, P.onBgDim);
         lv_obj_set_width(h, LV_PCT(100));
         lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
         lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
@@ -191,7 +191,7 @@ static void openStopping() {
 static void openBeep() {
     lv_obj_t *b = openOverlay("Beep");
     TimerSettings &s = S();
-    lv_obj_t *tb = button(b, LV_SYMBOL_VOLUME_MAX "  Test beep", P.primary, P.onPrimary, &lv_font_montserrat_20,
+    lv_obj_t *tb = button(b, LV_SYMBOL_VOLUME_MAX "  Test beep", P.primary, P.onPrimary, &font_ui_20,
                           [] { Timer::testBeep(); });
     lv_obj_set_size(tb, LV_PCT(100), 52);
     intStepper(b, "Volume", nullptr, &s.beepVolume, 5, 10, 100, [](int v) { return String(v) + "%"; });
@@ -216,16 +216,16 @@ static void openDisplay() {
 static void openAbout() {
     lv_obj_t *b = openOverlay("Clock & about", [] { clockLbl = nullptr; });
     section(b, "Clock");
-    clockLbl = wrapLabel(b, "", &lv_font_montserrat_16, P.onBg);
+    clockLbl = wrapLabel(b, "", &font_ui_16, P.onBg);
     wrapLabel(b, "To set the clock, turn on Wi-Fi export in History and open its page on your phone.",
-              &lv_font_montserrat_12, P.onBgDim);
+              &font_ui_14, P.onBgDim);
     section(b, "Storage");
     String st = Storage::sdOk() ? "SD card OK. " + String(Storage::strings().size()) + " strings saved." : String("No SD card. History is kept until power off.");
-    wrapLabel(b, st.c_str(), &lv_font_montserrat_16, P.onBg);
+    wrapLabel(b, st.c_str(), &font_ui_16, P.onBg);
     section(b, "About");
     String about = "Stage Timer " STAGETIMER_VERSION "\nAudio codec: ";
     about += Audio::codecOk() ? "OK" : "not responding";
-    wrapLabel(b, about.c_str(), &lv_font_montserrat_16, P.onBg);
+    wrapLabel(b, about.c_str(), &font_ui_16, P.onBg);
     finishScrollPage(b);
 }
 
@@ -286,15 +286,15 @@ void build(lv_obj_t *pg) {
         lv_obj_set_style_pad_hor(c, 12, 0);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_t *ic = label(c, ENTRIES[i].icon, &lv_font_montserrat_20, P.primary);
+        lv_obj_t *ic = label(c, ENTRIES[i].icon, &font_ui_20, P.primary);
         lv_obj_align(ic, LV_ALIGN_LEFT_MID, 0, 0);
-        lv_obj_t *t = label(c, ENTRIES[i].title, &lv_font_montserrat_16, P.onBg);
+        lv_obj_t *t = label(c, ENTRIES[i].title, &font_ui_16, P.onBg);
         lv_obj_align(t, LV_ALIGN_TOP_LEFT, 34, 6);
-        menuSub[i] = label(c, "", &lv_font_montserrat_12, P.onBgDim);
+        menuSub[i] = label(c, "", &font_ui_14, P.onBgDim);
         lv_obj_set_width(menuSub[i], 230);
         lv_label_set_long_mode(menuSub[i], LV_LABEL_LONG_DOT);
         lv_obj_align(menuSub[i], LV_ALIGN_BOTTOM_LEFT, 34, -6);
-        lv_obj_t *ar = label(c, LV_SYMBOL_RIGHT, &lv_font_montserrat_16, P.onBgDim);
+        lv_obj_t *ar = label(c, LV_SYMBOL_RIGHT, &font_ui_16, P.onBgDim);
         lv_obj_align(ar, LV_ALIGN_RIGHT_MID, 0, 0);
         void (*fn)() = ENTRIES[i].open;
         on(c, LV_EVENT_CLICKED, [fn](lv_event_t *) { fn(); });

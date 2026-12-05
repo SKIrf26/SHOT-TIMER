@@ -103,7 +103,7 @@ static void buildAll() {
     if (page == PAGE_MODE && pages[PAGE_MODE]) leaveMode();
     resetCommon();
     makePalette(S().outdoorTheme);
-    lv_theme_t *th = lv_theme_default_init(display, P.primary, P.secondary, !S().outdoorTheme, &lv_font_montserrat_16);
+    lv_theme_t *th = lv_theme_default_init(display, P.primary, P.secondary, !S().outdoorTheme, &font_ui_16);
     lv_display_set_theme(display, th);
 
     lv_obj_t *scr = lv_screen_active();
@@ -123,21 +123,21 @@ static void buildAll() {
     lv_obj_set_style_pad_column(bar, 4, 0);
     lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
 
-    tabs[PAGE_MODE] = button(bar, "", P.surface, P.onBg, &lv_font_montserrat_16, [] {
+    tabs[PAGE_MODE] = button(bar, "", P.surface, P.onBg, &font_ui_16, [] {
         if (busy()) return;
         if (page == PAGE_MODE) ModeMenu::open();
         else showPage(PAGE_MODE);
     });
     lv_obj_set_size(tabs[PAGE_MODE], 118, 40);
-    tabs[PAGE_HISTORY] = button(bar, "History", P.surface, P.onBg, &lv_font_montserrat_16, [] {
+    tabs[PAGE_HISTORY] = button(bar, "History", P.surface, P.onBg, &font_ui_16, [] {
         if (!busy()) showPage(PAGE_HISTORY);
     });
     lv_obj_set_size(tabs[PAGE_HISTORY], 86, 40);
-    tabs[PAGE_SETTINGS] = button(bar, LV_SYMBOL_SETTINGS, P.surface, P.onBg, &lv_font_montserrat_20, [] {
+    tabs[PAGE_SETTINGS] = button(bar, LV_SYMBOL_SETTINGS, P.surface, P.onBg, &font_ui_20, [] {
         if (!busy()) showPage(PAGE_SETTINGS);
     });
     lv_obj_set_size(tabs[PAGE_SETTINGS], 52, 40);
-    batteryLbl = label(bar, "", &lv_font_montserrat_12, P.onBg);
+    batteryLbl = label(bar, "", &font_ui_12, P.onBg);
     lv_obj_set_flex_grow(batteryLbl, 1);
     lv_obj_set_style_text_align(batteryLbl, LV_TEXT_ALIGN_RIGHT, 0);
 
@@ -282,9 +282,9 @@ void open() {
             lv_obj_set_style_border_color(c, P.primary, 0);
         }
         lv_obj_t *r = row(c);
-        label(r, it.icon, &lv_font_montserrat_20, P.primary);
-        label(r, appModeLabel(it.mode), &lv_font_montserrat_20, P.onBg);
-        lv_obj_t *d = wrapLabel(c, it.desc, &lv_font_montserrat_14, P.onBgDim);
+        label(r, it.icon, &font_ui_20, P.primary);
+        label(r, appModeLabel(it.mode), &font_ui_20, P.onBg);
+        lv_obj_t *d = wrapLabel(c, it.desc, &font_ui_14, P.onBgDim);
         lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
         AppMode m = it.mode;
         on(c, LV_EVENT_CLICKED, [m](lv_event_t *) {

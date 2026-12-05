@@ -9,6 +9,13 @@
 
 LV_FONT_DECLARE(font_mono_96);
 LV_FONT_DECLARE(font_mono_26);
+LV_FONT_DECLARE(font_ui_12);
+LV_FONT_DECLARE(font_ui_14);
+LV_FONT_DECLARE(font_ui_16);
+LV_FONT_DECLARE(font_ui_20);
+LV_FONT_DECLARE(font_ui_24);
+LV_FONT_DECLARE(font_ui_28);
+LV_FONT_DECLARE(font_ui_48);
 
 #define STAGETIMER_VERSION "1.2.0"
 

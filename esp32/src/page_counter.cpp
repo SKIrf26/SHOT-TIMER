@@ -116,8 +116,8 @@ static lv_obj_t *statBox(lv_obj_t *parent, const char *name) {
     lv_obj_set_size(c, 96, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    label(c, name, &lv_font_montserrat_12, P.onBgDim);
-    return label(c, "--", &lv_font_montserrat_24, P.onBg);
+    label(c, name, &font_ui_12, P.onBgDim);
+    return label(c, "--", &font_ui_24, P.onBg);
 }
 
 void build(lv_obj_t *pg) {
@@ -155,10 +155,10 @@ void build(lv_obj_t *pg) {
 
     countLbl = label(ring, "0", &font_mono_96, P.onBg);
     lv_obj_align(countLbl, LV_ALIGN_CENTER, 0, -8);
-    goalLbl = label(ring, "", &lv_font_montserrat_16, P.onBgDim);
+    goalLbl = label(ring, "", &font_ui_16, P.onBgDim);
     lv_obj_align(goalLbl, LV_ALIGN_CENTER, 0, 52);
-    lv_obj_t *cap = label(ring, "SHOTS FIRED", &lv_font_montserrat_12, P.onBgDim);
-    lv_obj_align(cap, LV_ALIGN_BOTTOM_MID, 0, -2);
+    lv_obj_t *cap = label(ring, "SHOTS FIRED", &font_ui_14, P.onBgDim);
+    lv_obj_align(cap, LV_ALIGN_CENTER, 0, -66);
 
     lv_obj_t *stats = row(pg);
     lv_obj_set_flex_align(stats, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -179,21 +179,21 @@ void build(lv_obj_t *pg) {
     ser = lv_chart_add_series(chart, P.primary, LV_CHART_AXIS_PRIMARY_Y);
 
     lv_obj_t *bottom = row(pg, 48);
-    lv_obj_t *minus = button(bottom, "-1", P.surfaceVar, P.onBg, &lv_font_montserrat_20, [] {
+    lv_obj_t *minus = button(bottom, "-1", P.surfaceVar, P.onBg, &font_ui_20, [] {
         if (count) {
             count--;
             if (lifetime) lifetime--;
         }
     });
     lv_obj_set_size(minus, 56, 46);
-    lv_obj_t *plus = button(bottom, "+1", P.surfaceVar, P.onBg, &lv_font_montserrat_20, [] {
+    lv_obj_t *plus = button(bottom, "+1", P.surfaceVar, P.onBg, &font_ui_20, [] {
         onShot(Audio::currentSample());
     });
     lv_obj_set_size(plus, 56, 46);
-    lifeLbl = label(bottom, "", &lv_font_montserrat_12, P.onBgDim);
+    lifeLbl = label(bottom, "", &font_ui_14, P.onBgDim);
     lv_obj_set_flex_grow(lifeLbl, 1);
     lv_obj_set_style_text_align(lifeLbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_t *rst = button(bottom, "Reset", P.stop, lv_color_white(), &lv_font_montserrat_16, nullptr);
+    lv_obj_t *rst = button(bottom, "Reset", P.stop, lv_color_white(), &font_ui_16, nullptr);
     lv_obj_set_size(rst, 76, 46);
     on(rst, LV_EVENT_SHORT_CLICKED, [](lv_event_t *) { toast("Hold Reset to clear this session."); });
     on(rst, LV_EVENT_LONG_PRESSED, [](lv_event_t *) {
@@ -214,7 +214,7 @@ void update() {
     int goal = S().counterGoal > 0 ? S().counterGoal : 100;
     if (count != shownCount) {
         lv_label_set_text(countLbl, String(count).c_str());
-        lv_obj_set_style_text_font(countLbl, count < 1000 ? &font_mono_96 : &lv_font_montserrat_48, 0);
+        lv_obj_set_style_text_font(countLbl, count < 1000 ? &font_mono_96 : &font_ui_48, 0);
         uint32_t lap = count % (uint32_t)goal;
         bool done = count >= (uint32_t)goal;
         lv_arc_set_value(arc, done && lap == 0 ? 1000 : (int)(lap * 1000 / goal));

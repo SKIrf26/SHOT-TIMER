@@ -1,0 +1,270 @@
+// Host simulator: renders the real UI code to PNG screenshots, driven by a scripted set of taps.
+// Build and run with sim/run.sh. Nothing here is part of the firmware.
+#include <lvgl.h>
+
+#include <functional>
+#include <string>
+
+#include "sim.h"
+#include "storage.h"
+#include "ui.h"
+#include "ui_pages.h"
+
+static const int W = 320, H = 480;
+static uint16_t fb[W * H];
+static int16_t tx, ty;
+static bool tdown = false;
+static std::string outDir = "shots";
+
+static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
+    uint16_t *p = (uint16_t *)px;
+    for (int y = a->y1; y <= a->y2; y++)
+        for (int x = a->x1; x <= a->x2; x++) fb[y * W + x] = *p++;
+    lv_display_flush_ready(d);
+}
+
+static void readTouch(lv_indev_t *, lv_indev_data_t *data) {
+    data->point.x = tx;
+    data->point.y = ty;
+    data->state = tdown ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+static void pump(int ms = 300) {
+    for (int t = 0; t < ms; t += 10) {
+        simClockOffset += 10;
+        UI::tick();
+        lv_timer_handler();
+    }
+}
+
+static void shot(const char *name) {
+    pump(400);
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(nullptr);
+    std::string path = outDir + "/" + name + ".ppm";
+    FILE *f = fopen(path.c_str(), "wb");
+    fprintf(f, "P6 %d %d 255\n", W, H);
+    for (int i = 0; i < W * H; i++) {
+        uint16_t c = fb[i];
+        uint8_t rgb[3] = {(uint8_t)(((c >> 11) & 0x1F) * 255 / 31), (uint8_t)(((c >> 5) & 0x3F) * 255 / 63),
+                          (uint8_t)((c & 0x1F) * 255 / 31)};
+        fwrite(rgb, 1, 3, f);
+    }
+    fclose(f);
+    printf("shot %s\n", name);
+}
+
+static void tap(int x, int y, int holdMs = 60) {
+    tx = x;
+    ty = y;
+    tdown = true;
+    pump(holdMs);
+    tdown = false;
+    pump(200);
+}
+
+static void swipe(int x0, int y0, int x1, int y1) {
+    tx = x0;
+    ty = y0;
+    tdown = true;
+    pump(40);
+    for (int i = 1; i <= 10; i++) {
+        tx = x0 + (x1 - x0) * i / 10;
+        ty = y0 + (y1 - y0) * i / 10;
+        pump(10);
+    }
+    tdown = false;
+    pump(300);
+}
+
+static lv_obj_t *found;
+static void findText(lv_obj_t *o, const char *text) {
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    if (lv_obj_check_type(o, &lv_label_class) && strstr(lv_label_get_text(o), text)) found = o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) findText(lv_obj_get_child(o, i), text);
+}
+
+static bool tapText(const char *text) {
+    found = nullptr;
+    findText(lv_screen_active(), text);
+    findText(lv_layer_top(), text);
+    if (!found) {
+        printf("!! text not found: %s\n", text);
+        return false;
+    }
+    lv_obj_scroll_to_view_recursive(found, LV_ANIM_OFF);
+    pump(50);
+    lv_area_t a;
+    lv_obj_get_coords(found, &a);
+    tap((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2);
+    return true;
+}
+
+static void resetTimer() {
+    uint32_t v = sim.timer.version, sv = sim.timer.shotsVersion;
+    sim.timer = TimerState();
+    sim.timer.version = v + 1;
+    sim.timer.shotsVersion = sv + 1;
+}
+
+static void back() {
+    if (UI::overlayOpen()) UI::closeOverlay();
+    pump();
+}
+
+static void scrollDown(int px = 300) { swipe(160, 400, 160, 400 - px); }
+
+static ShotString practical(const char *disc, const char *stage, double t, int a, int c, int d, int m) {
+    ShotString s;
+    s.id = newId();
+    s.number = ++sim.counter;
+    s.createdAt = 1764800000000LL + sim.counter * 600000;
+    s.discipline = disc;
+    s.stageName = stage;
+    s.matchName = "December club match";
+    s.division = "Carry Optics";
+    for (int i = 0; i < a + c + d + m; i++) s.shots.push_back({0.9 + i * (t - 0.9) / (a + c + d + m - 1), -6});
+    s.hitA = a, s.hitC = c, s.hitD = d, s.miss = m;
+    s.scored = true;
+    s.applyComstock();
+    return s;
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1) outDir = argv[1];
+    lv_init();
+    lv_tick_set_cb(millis);
+    lv_display_t *disp = lv_display_create(W, H);
+    static uint16_t buf[W * 40];
+    lv_display_set_buffers(disp, buf, nullptr, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(disp, flush);
+    lv_indev_t *in = lv_indev_create();
+    lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(in, readTouch);
+    lv_indev_set_long_press_time(in, 600);
+
+    // Some history first.
+    Storage::save(practical("uspsa", "Stage 1", 18.42, 20, 6, 1, 1));
+    Storage::save(practical("uspsa", "Stage 2", 11.07, 14, 2, 0, 0));
+    {
+        ShotString s;
+        s.id = newId();
+        s.number = ++sim.counter;
+        s.createdAt = 1764850000000LL;
+        s.shots = {{1.32, -5}, {1.58, -6}, {1.83, -6}, {2.09, -7}, {2.35, -6}, {2.61, -6}};
+        s.parTimesSec = {2.5f};
+        Storage::save(s);
+    }
+
+    UI::begin(disp);
+    pump(500);
+    const char *only = argc > 2 ? argv[2] : nullptr;
+    auto want = [&](const char *n) { return !only || strstr(n, only); };
+
+    // ---- shot timer
+    if (want("timer")) {
+        shot("01_timer_idle");
+        Timer::start();
+        sim.timer.phase = Phase::RUNNING;
+        sim.timer.elapsedSec = 1.87;
+        sim.timer.levelDb = -30;
+        sim.timer.shots = {{1.32, -5}, {1.58, -6}};
+        sim.timer.shotsVersion++;
+        sim.timer.version++;
+        shot("02_timer_running");
+        simFinishString({1.32, 1.58, 1.83, 2.09, 2.35, 2.61}, StartMode::RANDOM);
+        shot("03_timer_done");
+        tapText("Review");
+        shot("04_review");
+        scrollDown();
+        shot("05_review_scrolled");
+        back();
+    }
+    if (want("mode")) {
+        tapText("Timer");
+        shot("06_mode_menu");
+        scrollDown();
+        shot("07_mode_menu_scrolled");
+        back();
+    }
+    if (want("history")) {
+        tapText("History");
+        shot("08_history");
+        tapText("Stage 1");
+        shot("09_review_uspsa");
+        scrollDown();
+        shot("10_review_uspsa_scrolled");
+        back();
+        tapText("Wi-Fi");
+        shot("11_history_wifi");
+        tapText("Wi-Fi");
+        sim.wifi = false;
+    }
+    if (want("settings")) {
+        tapText(LV_SYMBOL_SETTINGS);
+        shot("12_settings");
+        const char *subs[] = {"Mode & match", "Start signal", "Shot detection", "Stopping", "Beep", "Display",
+                              "Clock"};
+        int i = 13;
+        for (const char *s : subs) {
+            if (!tapText(s)) continue;
+            char n[64];
+            snprintf(n, sizeof n, "%02d_settings_%d", i++, i - 13);
+            shot(n);
+            scrollDown(320);
+            snprintf(n, sizeof n, "%02d_settings_%d_scrolled", i++, i - 14);
+            shot(n);
+            back();
+        }
+    }
+    if (want("counter")) {
+        UI::setMode(AppMode::COUNTER);
+        pump(500);
+        for (int k = 0; k < 37; k++) simShot(-6);
+        shot("30_counter");
+    }
+    if (want("uspsa")) {
+        resetTimer();
+        UI::setMode(AppMode::USPSA);
+        pump(500);
+        shot("31_uspsa_idle");
+        simFinishString({1.1, 1.4, 1.7, 2.4, 2.7, 3.3, 3.6, 4.4}, StartMode::RANDOM);
+        shot("32_uspsa_score");
+        scrollDown();
+        shot("33_uspsa_score_scrolled");
+        back();
+    }
+    if (want("issf")) {
+        UI::setMode(AppMode::ISSF);
+        pump(500);
+        shot("34_issf_idle");
+        tapText("START");
+        pump(200);
+        shot("35_issf_load");
+    }
+    if (want("drills")) {
+        resetTimer();
+        UI::setMode(AppMode::DRILLS);
+        pump(500);
+        shot("40_drills_pistol");
+        tapText("Rifle");
+        pump(300);
+        shot("41_drills_rifle");
+        tapText("Pistol");
+        pump(300);
+        tapText("El Presidente");
+        shot("42_lesson_overview");
+        tapText("Next");
+        shot("43_lesson_step1");
+        swipe(260, 200, 60, 200);
+        shot("44_lesson_step2_swiped");
+        for (int k = 0; k < 5; k++) tapText("Next");
+        shot("45_lesson_tip");
+        tapText("Run this drill");
+        pump(500);
+        shot("46_drill_runner");
+        simFinishString({1.92, 2.2, 2.55, 2.81, 3.2, 3.45, 5.9, 6.2, 6.5, 6.8, 7.1, 7.4}, StartMode::RANDOM);
+        shot("47_drill_done");
+    }
+    return 0;
+}

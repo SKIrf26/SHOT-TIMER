@@ -18,7 +18,7 @@ static lv_obj_t *stat(lv_obj_t *parent, const char *name, const String &value, c
     lv_obj_t *c = plain(parent);
     lv_obj_set_size(c, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(c, LV_FLEX_FLOW_COLUMN);
-    label(c, name, &lv_font_montserrat_12, P.onBgDim);
+    label(c, name, &font_ui_12, P.onBgDim);
     lv_obj_t *v = label(c, value.c_str(), font, P.onBg);
     lv_obj_set_flex_grow(c, 1);
     return v;
@@ -44,13 +44,13 @@ static void hitCounter(lv_obj_t *parent, const char *name, int *value, lv_color_
     lv_obj_set_style_bg_color(c, P.surface, 0);
     lv_obj_set_style_radius(c, 8, 0);
     lv_obj_set_style_pad_all(c, 4, 0);
-    label(c, name, &lv_font_montserrat_16, accent);
+    label(c, name, &font_ui_16, accent);
     lv_obj_t *val = label(c, String(*value).c_str(), &font_mono_26, P.onBg);
     lv_obj_t *r = row(c, 40);
     lv_obj_set_style_pad_column(r, 4, 0);
     lv_obj_set_flex_align(r, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     auto mk = [&](const char *sym, int d) {
-        lv_obj_t *b = button(r, sym, P.surfaceVar, P.onBg, &lv_font_montserrat_16, nullptr);
+        lv_obj_t *b = button(r, sym, P.surfaceVar, P.onBg, &font_ui_16, nullptr);
         lv_obj_set_size(b, 40, 38);
         on(b, LV_EVENT_SHORT_CLICKED, [value, val, d](lv_event_t *) {
             *value = constrain(*value + d, 0, 999);
@@ -88,7 +88,7 @@ static void practicalPanel(lv_obj_t *body) {
     hfLbl = stat(r, "HIT FACTOR", "--", &font_mono_26);
     String note = String(editing.major ? "Major" : "Minor") + " scoring: A 5, C " + (editing.major ? "4" : "3") +
                   ", D " + (editing.major ? "2" : "1") + ", minus 10 per miss, no-shoot and procedural.";
-    wrapLabel(body, note.c_str(), &lv_font_montserrat_12, P.onBgDim);
+    wrapLabel(body, note.c_str(), &font_ui_14, P.onBgDim);
     if (editing.scored || fresh) updateScore();
     else {
         lv_label_set_text(ptsLbl, "--");
@@ -116,7 +116,7 @@ static void practicalPanel(lv_obj_t *body) {
         editing.division = buf;
     });
     lv_obj_t *pf = row(body);
-    label(pf, "Power factor: Major", &lv_font_montserrat_16, P.onBg);
+    label(pf, "Power factor: Major", &font_ui_16, P.onBg);
     lv_obj_t *sw = lv_switch_create(pf);
     lv_obj_set_size(sw, 60, 32);
     if (editing.major) lv_obj_add_state(sw, LV_STATE_CHECKED);
@@ -132,7 +132,7 @@ static void build() {
     bool issf = s.discipline == "issf";
     lv_obj_t *hdr = nullptr;
     lv_obj_t *body = openOverlay(s.isPractical() ? "Score stage" : "Review", nullptr, &hdr);
-    lv_obj_t *del = button(hdr, "Delete", P.surfaceVar, P.error, &lv_font_montserrat_16, [] {
+    lv_obj_t *del = button(hdr, "Delete", P.surfaceVar, P.error, &font_ui_16, [] {
         confirm("Delete this string?", "This can't be undone.", "Delete", [] {
             Storage::remove(editing.id);
             lv_async_call([](void *) { closeOverlay(); }, nullptr);
@@ -145,10 +145,10 @@ static void build() {
     if (issf) meta += (meta.length() ? " · " : "") + String(issfEventLabel(issfEventFromKey(s.issfEvent.c_str()))) +
                       ", series " + String(s.seriesNo);
     else if (!s.isPractical()) meta += (meta.length() ? " · " : "") + String(startModeLabel(s.mode));
-    if (meta.length()) wrapLabel(body, meta.c_str(), &lv_font_montserrat_14, P.onBgDim);
+    if (meta.length()) wrapLabel(body, meta.c_str(), &font_ui_14, P.onBgDim);
     if (!s.beepSynced && !issf)
         wrapLabel(body, "The mic didn't hear the start beep for this string; times may be slightly off.",
-                  &lv_font_montserrat_14, P.error);
+                  &font_ui_14, P.error);
 
     textField(body, s.isPractical() ? "Stage name" : "Stage / drill name", s.stageName, false,
               [](const char *t) { editing.stageName = String(t); });
@@ -159,9 +159,9 @@ static void build() {
     stat(r1, "FIRST", Fmt::tOpt(s.hasFirst(), s.firstShot()), &font_mono_26);
     bool hs = s.splitCount() > 0;
     lv_obj_t *r2 = row(body);
-    stat(r2, "Avg split", Fmt::tOpt(hs, s.avgSplit()), &lv_font_montserrat_20);
-    stat(r2, "Best split", Fmt::tOpt(hs, s.bestSplit()), &lv_font_montserrat_20);
-    stat(r2, "Worst split", Fmt::tOpt(hs, s.worstSplit()), &lv_font_montserrat_20);
+    stat(r2, "Avg split", Fmt::tOpt(hs, s.avgSplit()), &font_ui_20);
+    stat(r2, "Best split", Fmt::tOpt(hs, s.bestSplit()), &font_ui_20);
+    stat(r2, "Worst split", Fmt::tOpt(hs, s.worstSplit()), &font_ui_20);
 
     for (float p : s.parTimesSec) {
         int inPar = 0;
@@ -170,7 +170,7 @@ static void build() {
         double diff = s.rawTime() - p;
         String verdict = s.shots.empty() ? String("no shots") : diff <= 0 ? Fmt::t(-diff) + " under" : Fmt::t(diff) + " over";
         String line = "Par " + Fmt::t(p) + ": " + String(inPar) + " shots before the par beep, last shot " + verdict;
-        wrapLabel(body, line.c_str(), &lv_font_montserrat_14, diff <= 0 ? P.go : P.error);
+        wrapLabel(body, line.c_str(), &font_ui_14, diff <= 0 ? P.go : P.error);
     }
 
     if (s.isPractical()) {
@@ -178,7 +178,7 @@ static void build() {
     } else if (issf) {
         section(body, "Series score");
         String lim = "Time limit " + Fmt::num(s.timeLimitSec) + " s. Late shots: " + String(s.lateShots);
-        wrapLabel(body, lim.c_str(), &lv_font_montserrat_14, s.lateShots ? P.error : P.onBgDim);
+        wrapLabel(body, lim.c_str(), &font_ui_14, s.lateShots ? P.error : P.onBgDim);
         textField(body, "Score (e.g. 47)", s.hasPoints ? Fmt::num(s.points) : String(""), true, [](const char *t) {
             String v(t);
             v.trim();
@@ -210,15 +210,15 @@ static void build() {
                       editing.penaltySec = v.toDouble();
                   });
         lv_obj_t *r3 = row(body);
-        stat(r3, "Final (with penalties)", Fmt::t(s.finalTime()), &lv_font_montserrat_20);
+        stat(r3, "Final (with penalties)", Fmt::t(s.finalTime()), &font_ui_20);
         char hf[16];
         snprintf(hf, sizeof hf, "%.4f", s.hitFactor());
-        stat(r3, "Hit factor", s.hasHitFactor() ? String(hf) : String("--"), &lv_font_montserrat_20);
+        stat(r3, "Hit factor", s.hasHitFactor() ? String(hf) : String("--"), &font_ui_20);
     }
 
     textField(body, "Notes", s.notes, false, [](const char *t) { editing.notes = String(t); });
 
-    lv_obj_t *save = button(body, "Save", P.primary, P.onPrimary, &lv_font_montserrat_20, [] {
+    lv_obj_t *save = button(body, "Save", P.primary, P.onPrimary, &font_ui_20, [] {
         if (editing.isPractical()) editing.applyComstock();
         Storage::save(editing);
         fresh = false;
@@ -230,20 +230,22 @@ static void build() {
     // Shots
     section(body, "Shots");
     lv_obj_t *hdr2 = row(body, 20);
-    auto h = [&](const char *t, int w) { lv_obj_set_width(label(hdr2, t, &lv_font_montserrat_12, P.onBgDim), w); };
+    auto h = [&](const char *t, int w) { lv_obj_set_width(label(hdr2, t, &font_ui_12, P.onBgDim), w); };
+    lv_obj_set_style_pad_column(hdr2, 6, 0);
     h("#", 28);
-    h("Time", 82);
-    h("Split", 82);
-    h("Level", 60);
+    h("Time", 76);
+    h("Split", 80);
+    h("Level", 50);
     for (size_t i = 0; i < s.shots.size(); i++) {
         lv_obj_t *r = row(body, 40);
-        lv_obj_set_width(label(r, String(i + 1).c_str(), &lv_font_montserrat_16, P.onBgDim), 28);
-        lv_obj_set_width(label(r, Fmt::t(s.shots[i].timeSec).c_str(), &lv_font_montserrat_20, P.onBg), 82);
+        lv_obj_set_style_pad_column(r, 6, 0);
+        lv_obj_set_width(label(r, String(i + 1).c_str(), &font_ui_16, P.onBgDim), 28);
+        lv_obj_set_width(label(r, Fmt::t(s.shots[i].timeSec).c_str(), &font_ui_20, P.onBg), 76);
         String split = i == 0 ? String("--") : "+" + Fmt::t(s.shots[i].timeSec - s.shots[i - 1].timeSec);
-        lv_obj_set_width(label(r, split.c_str(), &lv_font_montserrat_20, P.onBg), 82);
-        lv_obj_set_width(label(r, (Fmt::db(s.shots[i].peakDb) + " dB").c_str(), &lv_font_montserrat_14, P.onBgDim), 56);
-        lv_obj_t *x = button(r, LV_SYMBOL_CLOSE, P.surfaceVar, P.error, &lv_font_montserrat_16, nullptr);
-        lv_obj_set_size(x, 36, 34);
+        lv_obj_set_width(label(r, split.c_str(), &font_ui_20, P.onBg), 76);
+        lv_obj_set_width(label(r, (Fmt::db(s.shots[i].peakDb) + " dB").c_str(), &font_ui_14, P.onBgDim), 50);
+        lv_obj_t *x = button(r, LV_SYMBOL_CLOSE, P.surfaceVar, P.error, &font_ui_16, nullptr);
+        lv_obj_set_size(x, 40, 34);
         on(x, LV_EVENT_CLICKED, [i](lv_event_t *) {
             confirm("Remove this shot?", "For a false pickup. Press Save to keep the change.", "Remove", [i] {
                 if (i < editing.shots.size()) editing.shots.erase(editing.shots.begin() + i);
