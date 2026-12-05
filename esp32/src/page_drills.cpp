@@ -1,5 +1,6 @@
 // Practice drills: a Pistol / Rifle list, a step-by-step lesson for each drill (swipe or Prev / Next),
 // and a runner that puts the drill on the shot timer screen with its own par and round count.
+#include "drill_art.h"
 #include "drills.h"
 #include "timer.h"
 #include "ui_pages.h"
@@ -22,11 +23,9 @@ const Drill *current() {
     return &drillAt(kind, running);
 }
 
-static String parText(const Drill &d) { return d.par > 0 ? Fmt::t(d.par) + " s" : String("none"); }
 static String roundsShort(const Drill &d) {
     return d.rounds == 0 ? String("dry fire") : String(d.rounds) + (d.rounds == 1 ? " round" : " rounds");
 }
-static String roundsText(const Drill &d) { return d.rounds ? String(d.rounds) : String("0 (dry fire)"); }
 
 String verdict(const Drill &d, const ShotString &s) {
     size_t n = s.shots.size();
@@ -75,8 +74,75 @@ static struct {
     const Drill *d = nullptr;
     int index = -1;
     int card = 0;
-    lv_obj_t *content = nullptr, *progress = nullptr, *prev = nullptr, *next = nullptr;
+    lv_obj_t *content = nullptr, *dots = nullptr, *prev = nullptr, *next = nullptr;
 } L;
+
+// The pictures are PackBits-compressed 4-bit masks; one card's worth is unpacked into these buffers.
+static constexpr size_t ART_BYTES = (ART_W + 1) / 2 * ART_H;
+static uint8_t *artBuf[2] = {nullptr, nullptr};
+static lv_image_dsc_t artDsc[2];
+
+static bool unpack(const uint8_t *src, size_t len, uint8_t *dst) {
+    size_t o = 0;
+    for (size_t i = 0; i < len;) {
+        uint8_t h = src[i++];
+        if (h < 128) {
+            size_t n = h + 1;
+            if (o + n > ART_BYTES || i + n > len) return false;
+            memcpy(dst + o, src + i, n);
+            i += n;
+            o += n;
+        } else {
+            size_t n = 257 - h;
+            if (o + n > ART_BYTES || i >= len) return false;
+            memset(dst + o, src[i++], n);
+            o += n;
+        }
+    }
+    return o == ART_BYTES;
+}
+
+static void freeArt() {
+    for (int i = 0; i < 2; i++) {
+        lv_image_cache_drop(&artDsc[i]);
+        lv_free(artBuf[i]);
+        artBuf[i] = nullptr;
+    }
+}
+
+// Ink and accent layers stacked in one 264 x 132 box, tinted with the theme colours.
+static void picture(lv_obj_t *parent, uint8_t art) {
+    if (!art || art > ART_COUNT) return;
+    const DrillArt &a = DRILL_ART[art - 1];
+    lv_obj_t *box = plain(parent);
+    lv_obj_set_size(box, ART_W, ART_H);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(box, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    const uint8_t *src[2] = {a.ink, a.accent};
+    size_t len[2] = {a.inkLen, a.accentLen};
+    lv_color_t col[2] = {P.onBg, P.primary};
+    for (int i = 0; i < 2; i++) {
+        if (!src[i]) continue;
+        lv_image_cache_drop(&artDsc[i]);
+        if (!artBuf[i]) artBuf[i] = (uint8_t *)lv_malloc(ART_BYTES);
+        if (!artBuf[i] || !unpack(src[i], len[i], artBuf[i])) continue;
+        lv_image_dsc_t &d = artDsc[i];
+        memset(&d, 0, sizeof d);
+        d.header.magic = LV_IMAGE_HEADER_MAGIC;
+        d.header.cf = LV_COLOR_FORMAT_A4;
+        d.header.w = ART_W;
+        d.header.h = ART_H;
+        d.header.stride = (ART_W + 1) / 2;
+        d.data_size = ART_BYTES;
+        d.data = artBuf[i];
+        lv_obj_t *img = lv_image_create(box);
+        lv_image_set_src(img, &d);
+        lv_obj_set_pos(img, 0, 0);
+        lv_obj_set_style_image_recolor(img, col[i], 0);
+        lv_obj_set_style_image_recolor_opa(img, LV_OPA_COVER, 0);
+        lv_obj_add_flag(img, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    }
+}
 
 static int stepCount(const Drill &d) {
     int n = 0;
@@ -85,14 +151,27 @@ static int stepCount(const Drill &d) {
 }
 static int cardCount(const Drill &d) { return stepCount(d) + 2; }  // overview, steps, tip
 
-static void fact(lv_obj_t *parent, const char *k, const String &v) {
-    lv_obj_t *r = row(parent);
-    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_t *kl = label(r, k, &font_ui_14, P.onBgDim);
-    lv_obj_set_width(kl, 74);
-    lv_obj_t *vl = label(r, v.c_str(), &font_ui_16, P.onBg);
-    lv_obj_set_flex_grow(vl, 1);
-    lv_label_set_long_mode(vl, LV_LABEL_LONG_WRAP);
+static lv_obj_t *centered(lv_obj_t *parent, const char *t, const lv_font_t *f, lv_color_t c) {
+    lv_obj_t *l = wrapLabel(parent, t, f, c);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    return l;
+}
+
+static void chip(lv_obj_t *parent, const String &t) {
+    lv_obj_t *l = label(parent, t.c_str(), &font_ui_14, P.onBg);
+    lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(l, P.surfaceVar, 0);
+    lv_obj_set_style_radius(l, 12, 0);
+    lv_obj_set_style_pad_hor(l, 10, 0);
+    lv_obj_set_style_pad_ver(l, 4, 0);
+}
+
+static void fact(lv_obj_t *parent, const char *k, const char *v) {
+    lv_obj_t *c = column(parent);
+    lv_obj_set_width(c, LV_PCT(100));
+    lv_obj_set_style_pad_row(c, 0, 0);
+    label(c, k, &font_ui_12, P.onBgDim);
+    wrapLabel(c, v, &font_ui_16, P.onBg);
 }
 
 static void showCard(int i) {
@@ -101,35 +180,51 @@ static void showCard(int i) {
     int total = cardCount(d), steps = stepCount(d);
     L.card = i < 0 ? 0 : (i >= total ? total - 1 : i);
     lv_obj_clean(L.content);
+    lv_obj_scroll_to_y(lv_obj_get_parent(lv_obj_get_parent(L.content)), 0, LV_ANIM_OFF);
 
-    String prog;
     if (L.card == 0) {
-        prog = "Overview";
-        wrapLabel(L.content, d.summary, &font_ui_20, P.onBg);
-        divider(L.content);
-        fact(L.content, "Distance", d.distance);
-        fact(L.content, "Target", d.target);
-        fact(L.content, "Rounds", roundsText(d));
-        fact(L.content, "Start", d.start);
-        fact(L.content, "Par", parText(d));
-        fact(L.content, "Goal", d.goal);
+        String tag = String(kind == DrillKind::PISTOL ? "PISTOL DRILL " : "RIFLE DRILL ") + String(L.index + 1);
+        centered(L.content, tag.c_str(), &font_ui_14, P.primary);
+        centered(L.content, d.summary, &font_ui_20, P.onBg);
+        picture(L.content, Drills::art(kind, L.index, 0));
+        lv_obj_t *chips = row(L.content);
+        lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(chips, 6, 0);
+        lv_obj_set_style_pad_row(chips, 6, 0);
+        chip(chips, d.distance);
+        chip(chips, d.rounds ? String(d.rounds) + (d.rounds == 1 ? " round" : " rounds") : String("dry fire"));
+        chip(chips, d.par > 0 ? "par " + Fmt::t(d.par) + " s" : String("untimed"));
+        fact(L.content, "TARGET", d.target);
+        fact(L.content, "START", d.start);
+        fact(L.content, "GOAL", d.goal);
     } else if (L.card <= steps) {
-        prog = "Step " + String(L.card) + " of " + String(steps);
-        label(L.content, ("STEP " + String(L.card)).c_str(), &font_ui_16, P.primary);
-        const char *t = d.steps[L.card - 1];
-        wrapLabel(L.content, t, strlen(t) < 80 ? &font_ui_24 : &font_ui_20, P.onBg);
+        String tag = "STEP " + String(L.card) + " OF " + String(steps);
+        centered(L.content, tag.c_str(), &font_ui_14, P.primary);
+        picture(L.content, Drills::art(kind, L.index, L.card));
+        centered(L.content, d.steps[L.card - 1], &font_ui_20, P.onBg);
     } else {
-        prog = "Coach's tip";
-        label(L.content, "COACH'S TIP", &font_ui_16, P.primary);
-        wrapLabel(L.content, d.tip, &font_ui_20, P.onBg);
-        wrapLabel(L.content, "Follow your range's rules, and wear eye and ear protection.", &font_ui_14,
-                  P.onBgDim);
+        centered(L.content, "COACH'S TIP", &font_ui_14, P.primary);
+        picture(L.content, ART_TIP);
+        centered(L.content, d.tip, &font_ui_20, P.onBg);
+        centered(L.content, "Follow your range's rules. Wear eye and ear protection.", &font_ui_14, P.onBgDim);
     }
-    lv_label_set_text(L.progress, (prog + "   ·   " + String(L.card + 1) + "/" + String(total)).c_str());
+
+    // Progress dots
+    lv_obj_clean(L.dots);
+    for (int k = 0; k < total; k++) {
+        lv_obj_t *dot = plain(L.dots);
+        bool on = k == L.card;
+        lv_obj_set_size(dot, on ? 18 : 8, 8);
+        lv_obj_set_style_radius(dot, 4, 0);
+        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(dot, on ? P.primary : P.divider, 0);
+        lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+    }
     if (L.card == 0) lv_obj_add_state(L.prev, LV_STATE_DISABLED);
     else lv_obj_remove_state(L.prev, LV_STATE_DISABLED);
-    if (L.card == total - 1) lv_obj_add_state(L.next, LV_STATE_DISABLED);
-    else lv_obj_remove_state(L.next, LV_STATE_DISABLED);
+    lv_label_set_text(buttonLabel(L.next), L.card == total - 1 ? "Run " LV_SYMBOL_PLAY : LV_SYMBOL_RIGHT);
+    lv_obj_set_style_bg_color(L.next, L.card == total - 1 ? P.go : P.primary, 0);
 }
 
 static void runDrill(int index) {
@@ -146,17 +241,17 @@ static void openLesson(int index) {
     const Drill &d = drillAt(kind, index);
     L.d = &d;
     L.index = index;
+    lv_obj_t *hdr = nullptr;
     lv_obj_t *body = openOverlay(d.name, [] {
-        L.content = L.progress = L.prev = L.next = nullptr;
-    });
-
-    L.progress = label(body, "", &font_ui_14, P.onBgDim);
-    lv_obj_set_width(L.progress, LV_PCT(100));
-    lv_obj_set_style_text_align(L.progress, LV_TEXT_ALIGN_CENTER, 0);
+        L.content = L.dots = L.prev = L.next = nullptr;
+        freeArt();
+    }, &hdr);
+    lv_obj_t *run = button(hdr, LV_SYMBOL_PLAY " Run", P.go, lv_color_white(), &font_ui_16, [] { runDrill(L.index); });
+    lv_obj_set_size(run, 76, 40);
 
     lv_obj_t *c = card(body);
-    lv_obj_set_height(c, LV_SIZE_CONTENT);
-    lv_obj_set_style_min_height(c, 252, 0);
+    lv_obj_set_style_min_height(c, 330, 0);
+    lv_obj_set_style_pad_all(c, 12, 0);
     lv_obj_remove_flag(c, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(c, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
@@ -170,22 +265,22 @@ static void openLesson(int index) {
     lv_obj_remove_flag(L.content, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(L.content, LV_OBJ_FLAG_GESTURE_BUBBLE);
     lv_obj_set_flex_flow(L.content, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(L.content, 8, 0);
+    lv_obj_set_flex_align(L.content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(L.content, 10, 0);
 
     lv_obj_t *nav = row(body, 52);
     lv_obj_set_style_pad_column(nav, 8, 0);
-    L.prev = button(nav, LV_SYMBOL_LEFT " Prev", P.surfaceVar, P.onBg, &font_ui_20,
-                    [] { showCard(L.card - 1); });
-    lv_obj_set_height(L.prev, 52);
-    lv_obj_set_flex_grow(L.prev, 1);
-    L.next = button(nav, "Next " LV_SYMBOL_RIGHT, P.primary, P.onPrimary, &font_ui_20,
-                    [] { showCard(L.card + 1); });
-    lv_obj_set_height(L.next, 52);
-    lv_obj_set_flex_grow(L.next, 1);
-
-    lv_obj_t *run = button(body, LV_SYMBOL_PLAY "  Run this drill", P.go, lv_color_white(), &font_ui_20,
-                           [] { runDrill(L.index); });
-    lv_obj_set_size(run, LV_PCT(100), 56);
+    L.prev = button(nav, LV_SYMBOL_LEFT, P.surfaceVar, P.onBg, &font_ui_20, [] { showCard(L.card - 1); });
+    lv_obj_set_size(L.prev, 72, 52);
+    L.dots = row(nav);
+    lv_obj_set_flex_grow(L.dots, 1);
+    lv_obj_set_flex_align(L.dots, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(L.dots, 6, 0);
+    L.next = button(nav, LV_SYMBOL_RIGHT, P.primary, P.onPrimary, &font_ui_20, [] {
+        if (L.d && L.card == cardCount(*L.d) - 1) runDrill(L.index);
+        else showCard(L.card + 1);
+    });
+    lv_obj_set_size(L.next, 72, 52);
 
     finishScrollPage(body);
     showCard(0);

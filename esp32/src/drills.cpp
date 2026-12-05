@@ -1,5 +1,7 @@
 #include "drills.h"
 
+#include "drill_art.h"
+
 // Written in our own words from commonly taught public drills. Distances in yards; "A-zone" means the
 // center scoring zone of an IPSC/USPSA target (an 8 in. circle or paper plate works too).
 
@@ -37,7 +39,7 @@ static const Drill PISTOL[] = {
       "Once you can clean it, move back to 5 yards, then 7.", nullptr},
      "Use Listen mode or skip the timer. Patience beats speed here."},
     {DrillKind::PISTOL, "F.A.S.T.", "Two to the head box, reload, four to the body.", "7 yd",
-     "3x5 in. head box + 8 in. circle", 6, "Holstered, one round in the gun's first magazine slot",
+     "3x5 in. head box + 8 in. circle", 6, "Holstered, 2 rounds in the gun, spare magazine on belt",
      5.0f, "Good: under 5 s clean. Expert: under 4 s. Each miss adds 1 s.",
      {"Set a target with a 3x5 in. box above an 8 in. circle at 7 yards.",
       "Load a magazine with 2 rounds; have a full spare on your belt.",
@@ -242,6 +244,52 @@ static const Drill RIFLE[] = {
      "Use the Dry fire detection preset to pick up the click."},
 };
 
+// Pictures: the overview card first, then one per step (see tools/drill_art.py).
+static const uint8_t PISTOL_ART[][8] = {
+    {ART_TARGET, ART_TARGET, ART_TIMER, ART_DRAW, ART_AIM, ART_CHECK},
+    {ART_THREE, ART_THREE, ART_HANDS_UP, ART_TURN, ART_RELOAD, ART_CHECK},
+    {ART_TARGET_HEAD, ART_HOLSTER, ART_DRAW, ART_TARGET_HEAD, ART_CHECK},
+    {ART_DOTS, ART_DOTS, ART_ONE_HAND, ART_CHECK, ART_DISTANCE},
+    {ART_HEADBOX, ART_HEADBOX, ART_HOLSTER, ART_DRAW, ART_RELOAD, ART_CHECK},
+    {ART_THREE, ART_THREE, ART_TIMER, ART_TRANSITION, ART_REPEAT},
+    {ART_DRAW, ART_HANDS_SIDES, ART_DRAW, ART_REPEAT},
+    {ART_AIM, ART_LOW_READY, ART_AIM, ART_SPLITS},
+    {ART_RELOAD, ART_RELOAD, ART_AIM, ART_RELOAD, ART_SPLITS},
+    {ART_CIRCLE, ART_CIRCLE, ART_DRAW, ART_PAR},
+    {ART_NEAR_FAR, ART_DISTANCE, ART_THREE, ART_NEAR_FAR, ART_SPLITS},
+    {ART_ONE_HAND, ART_LOW_READY, ART_ONE_HAND, ART_TARGET},
+    {ART_WEAK_HAND, ART_LOW_READY, ART_WEAK_HAND, ART_TARGET},
+    {ART_TRANSITION, ART_TRANSITION, ART_TIMER, ART_SPLITS},
+    {ART_DISTANCE, ART_DISTANCE, ART_LOW_READY, ART_CHECK},
+    {ART_HANDS_UP, ART_HANDS_UP, ART_DRAW, ART_SPLITS},
+    {ART_TURN, ART_TURN, ART_DRAW, ART_REPEAT, ART_HOLSTER},
+    {ART_STEP, ART_HOLSTER, ART_STEP, ART_AIM, ART_REPEAT},
+    {ART_HEADBOX, ART_LOW_READY, ART_HEADBOX, ART_REPEAT},
+    {ART_DRY_DOT, ART_UNLOAD, ART_PAR, ART_DRY_DOT, ART_AIM, ART_REPEAT},
+};
+static const uint8_t RIFLE_ART[][8] = {
+    {ART_GROUP, ART_BENCH, ART_GROUP, ART_CHECK, ART_GROUP},
+    {ART_RIFLE_LOW, ART_RIFLE_LOW, ART_RIFLE_AIM, ART_REPEAT},
+    {ART_RIFLE_AIM, ART_RIFLE_LOW, ART_RIFLE_AIM, ART_TARGET},
+    {ART_RIFLE_AIM, ART_RIFLE_LOW, ART_RIFLE_AIM, ART_SPLITS},
+    {ART_TARGET_HEAD, ART_RIFLE_LOW, ART_RIFLE_AIM, ART_TARGET_HEAD},
+    {ART_THREE, ART_THREE, ART_RIFLE_AIM, ART_REPEAT},
+    {ART_RIFLE_RELOAD, ART_RIFLE_RELOAD, ART_RIFLE_AIM, ART_RIFLE_RELOAD},
+    {ART_RIFLE_PISTOL, ART_HOLSTER, ART_RIFLE_AIM, ART_RIFLE_PISTOL, ART_RIFLE_PISTOL},
+    {ART_KNEEL, ART_RIFLE_AIM, ART_TARGET, ART_KNEEL},
+    {ART_PRONE, ART_RIFLE_LOW, ART_PRONE, ART_REPEAT},
+    {ART_BARRICADE, ART_BARRICADE, ART_RIFLE_AIM, ART_BARRICADE, ART_BARRICADE},
+    {ART_SHOULDER, ART_RIFLE_AIM, ART_SHOULDER, ART_REPEAT},
+    {ART_NEAR_FAR, ART_DISTANCE, ART_NEAR_FAR, ART_FAR},
+    {ART_DISTANCE, ART_DISTANCE, ART_TIMER, ART_CHECK},
+    {ART_BULLSEYE, ART_RIFLE_AIM, ART_BULLSEYE, ART_RIFLE_LOW},
+    {ART_BENCH, ART_BENCH, ART_FAR, ART_CHECK},
+    {ART_BULLSEYE, ART_RIFLE_RELOAD, ART_KNEEL, ART_PAR},
+    {ART_PRONE, ART_RIFLE_RELOAD, ART_PRONE, ART_PAR},
+    {ART_MALFUNCTION, ART_RIFLE_RELOAD, ART_TIMER, ART_MALFUNCTION},
+    {ART_RIFLE_AIM, ART_RIFLE_UNLOAD, ART_PAR, ART_RIFLE_AIM, ART_GROUP, ART_REPEAT},
+};
+
 namespace Drills {
 const Drill *list(DrillKind kind, int &count) {
     if (kind == DrillKind::PISTOL) {
@@ -250,5 +298,10 @@ const Drill *list(DrillKind kind, int &count) {
     }
     count = sizeof(RIFLE) / sizeof(RIFLE[0]);
     return RIFLE;
+}
+
+uint8_t art(DrillKind kind, int index, int card) {
+    if (card < 0 || card > 7 || index < 0 || index >= 20) return 0;
+    return kind == DrillKind::PISTOL ? PISTOL_ART[index][card] : RIFLE_ART[index][card];
 }
 }  // namespace Drills

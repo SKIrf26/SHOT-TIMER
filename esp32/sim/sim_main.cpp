@@ -9,6 +9,7 @@
 #include "storage.h"
 #include "ui.h"
 #include "ui_pages.h"
+#include "drills.h"
 
 static const int W = 320, H = 480;
 static uint16_t fb[W * H];
@@ -254,17 +255,42 @@ int main(int argc, char **argv) {
         pump(300);
         tapText("El Presidente");
         shot("42_lesson_overview");
-        tapText("Next");
+        scrollDown(200);
+        shot("42b_lesson_overview_scrolled");
+        tapText(LV_SYMBOL_RIGHT);
         shot("43_lesson_step1");
         swipe(260, 200, 60, 200);
         shot("44_lesson_step2_swiped");
-        for (int k = 0; k < 5; k++) tapText("Next");
+        for (int k = 0; k < 5; k++) tapText(LV_SYMBOL_RIGHT);
         shot("45_lesson_tip");
-        tapText("Run this drill");
+        tapText("Run");
         pump(500);
         shot("46_drill_runner");
         simFinishString({1.92, 2.2, 2.55, 2.81, 3.2, 3.45, 5.9, 6.2, 6.5, 6.8, 7.1, 7.4}, StartMode::RANDOM);
         shot("47_drill_done");
+    }
+    if (only && want("cards")) {  // every card of every drill: run.sh cards
+        resetTimer();
+        UI::setMode(AppMode::DRILLS);
+        pump(300);
+        for (int k = 0; k < 2; k++) {
+            int n;
+            const Drill *ds = Drills::list((DrillKind)k, n);
+            tapText(k == 0 ? "Pistol" : "Rifle");
+            pump(200);
+            for (int i = 0; i < n; i++) {
+                tapText(ds[i].name);
+                int cards = 2;
+                while (cards < 9 && ds[i].steps[cards - 2]) cards++;
+                for (int c = 0; c < cards; c++) {
+                    char nm[64];
+                    snprintf(nm, sizeof nm, "card_%c%02d_%d", k ? 'r' : 'p', i + 1, c);
+                    shot(nm);
+                    if (c < cards - 1) tapText(LV_SYMBOL_RIGHT);
+                }
+                back();
+            }
+        }
     }
     return 0;
 }

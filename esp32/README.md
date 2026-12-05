@@ -76,6 +76,7 @@ The **BOOT** button starts and stops in every mode.
   tip. Swipe or use Prev / Next. **Run this drill** opens the timer with the drill's par and round count; the
   result shows PASS or how far over par you were, and the string is saved under the drill's name. Goal times
   are typical club benchmarks, not official standards.
+  Every card has a small picture of the step (drawn by `tools/drill_art.py`, about 110 KB compressed).
 
 ### History and exports
 
@@ -126,6 +127,7 @@ or the volume is very low), the times are still recorded but may be off by a few
 | `src/ui.cpp` | Top bar, page switching, mode menu |
 | `src/page_*.cpp` | Screens: timer, counter, ISSF, drills, review and scoring, history, settings |
 | `src/font_ui_*.c` | Inter (SIL Open Font License, see `fonts/`) with the LVGL symbols, generated with lv_font_conv |
+| `tools/drill_art.py` | Draws the lesson pictures and writes `src/drill_art.cpp` |
 | `sim/` | PC preview: builds the real screens on a PC and saves screenshots (`sim/run.sh`) |
 | `src/drills.cpp` | The 40 practice drills, written as step-by-step lessons |
 | `src/ui_common.cpp` | Shared widgets: steppers, switches, overlays, keyboard, meter |

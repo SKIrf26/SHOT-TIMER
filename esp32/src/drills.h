@@ -22,4 +22,6 @@ struct Drill {
 
 namespace Drills {
 const Drill *list(DrillKind kind, int &count);
+// Picture for a lesson card: card 0 is the overview, 1..n the steps. 0 = none (see drill_art.h).
+uint8_t art(DrillKind kind, int index, int card);
 }

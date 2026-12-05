@@ -297,6 +297,7 @@ lv_obj_t *openOverlay(const char *title, std::function<void()> onClose, lv_obj_t
     lv_obj_t *t = label(top, title, &font_ui_20, P.onBg);
     lv_obj_set_flex_grow(t, 1);
     lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(t, lv_font_get_line_height(lv_obj_get_style_text_font(t, 0)));
     if (headerRight) *headerRight = top;
     return scrollPage(overlay);
 }
