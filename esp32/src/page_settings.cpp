@@ -269,7 +269,7 @@ static String subtitle(int i) {
         }
         case 4: return String(s.beepFreqHz) + " Hz · " + String(s.beepDurationMs) + " ms · " + String(s.beepVolume) + "%";
         case 5: return String(s.outdoorTheme ? "Outdoor theme" : "Dark theme") + " · " + String(s.brightness) + "%";
-        case 6: return WebExport::running() ? "On · " + WebExport::ssid() : String("Settings and lessons on your phone");
+        case 6: return WebExport::running() ? "On · " + WebExport::ssid() : String("Settings, lessons and videos on your phone");
         default: return Board::rtcValid() ? Fmt::date(Board::nowMs()) : String("Clock not set");
     }
 }

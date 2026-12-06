@@ -152,6 +152,13 @@ bool exportCsv() {
     return ok;
 }
 
+String hotspotSsid() { return prefs.getString("hsSsid", ""); }
+String hotspotPass() { return prefs.getString("hsPass", ""); }
+void setHotspot(const String &ssid, const String &pass) {
+    prefs.putString("hsSsid", ssid);
+    prefs.putString("hsPass", pass);
+}
+
 uint32_t lifetimeShots() { return prefs.getUInt("lifetime", 0); }
 void setLifetimeShots(uint32_t n) { prefs.putUInt("lifetime", n); }
 

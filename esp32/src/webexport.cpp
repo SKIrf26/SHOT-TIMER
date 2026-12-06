@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 #include <DNSServer.h>
+#include <ESPmDNS.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
@@ -18,6 +19,7 @@ namespace WebExport {
 static WebServer *server = nullptr;
 static DNSServer *dns = nullptr;  // answers every name with the timer, so phones open the page by themselves
 static bool on = false;
+static Link state = Link::OFF;
 static String apName;
 static const char *AP_PASS = "shottimer";
 static uint32_t syncs = 0;
@@ -126,7 +128,8 @@ static void handleApp() {
 
 static void handleInfo() {
     JsonDocument d;
-    d["ssid"] = apName;
+    d["ssid"] = ssid();
+    d["link"] = state == Link::AP ? "ap" : "phone";
     d["ver"] = STAGETIMER_VERSION;
     d["battery"] = Board::battery().percent;
     d["active"] = Timer::state().isActive();
@@ -285,23 +288,16 @@ static void handleHistoryApi() {
 }
 
 // Anything unknown (phone connectivity checks included) goes to the app, which makes the phone show it.
+String url();
 static void handleNotFound() {
-    server->sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
+    server->sendHeader("Location", url() + "/", true);
     server->send(302, "text/plain", "");
 }
 
-void start() {
-    if (on) return;
-    uint8_t mac[6];
-    WiFi.mode(WIFI_AP);
-    WiFi.softAPmacAddress(mac);
-    char name[32];
-    snprintf(name, sizeof name, "StageTimer-%02X%02X", mac[4], mac[5]);
-    apName = name;
-    WiFi.softAP(apName.c_str(), AP_PASS);
-    dns = new DNSServer();
-    dns->setErrorReplyCode(DNSReplyCode::NoError);
-    dns->start(53, "*", WiFi.softAPIP());
+static String joinSsid;
+static uint32_t joinStarted = 0;
+
+static void startServer() {
     server = new WebServer(80);
     server->on("/", HTTP_GET, handleApp);
     server->on("/history", HTTP_GET, handleHistoryPage);
@@ -310,6 +306,25 @@ void start() {
     server->on("/api/settings", HTTP_POST, handlePostSettings);
     server->on("/api/drills", HTTP_GET, handleDrills);
     server->on("/api/history", HTTP_GET, handleHistoryApi);
+    server->on("/api/hotspot", HTTP_GET, [] {
+        JsonDocument d;
+        d["ssid"] = Storage::hotspotSsid();
+        d["saved"] = Storage::hotspotPass().length() > 0;
+        sendJson(d);
+    });
+    server->on("/api/hotspot", HTTP_POST, [] {
+        JsonDocument in;
+        if (deserializeJson(in, server->arg("plain"))) {
+            server->send(400, "text/plain", "bad json");
+            return;
+        }
+        String ss = in["ssid"] | "", pw = in["pass"] | "";
+        ss.trim();
+        if (!pw.length() && ss == Storage::hotspotSsid()) pw = Storage::hotspotPass();  // keep the saved one
+        Storage::setHotspot(ss, pw);
+        UI::settingsChanged();  // refresh the screens that show it
+        server->send(200, "text/plain", "ok");
+    });
     server->on("/api/beep", HTTP_POST, [] {
         if (!Timer::state().isActive()) Timer::testBeep();
         server->send(200, "text/plain", "ok");
@@ -325,33 +340,86 @@ void start() {
         else handleNotFound();
     });
     server->begin();
+}
+
+void start() {
+    if (state != Link::OFF) stop();
+    uint8_t mac[6];
+    WiFi.mode(WIFI_AP);
+    WiFi.softAPmacAddress(mac);
+    char name[32];
+    snprintf(name, sizeof name, "StageTimer-%02X%02X", mac[4], mac[5]);
+    apName = name;
+    WiFi.softAP(apName.c_str(), AP_PASS);
+    dns = new DNSServer();
+    dns->setErrorReplyCode(DNSReplyCode::NoError);
+    dns->start(53, "*", WiFi.softAPIP());
+    startServer();
+    state = Link::AP;
+    on = true;
+}
+
+void join(const String &ss, const String &pw) {
+    if (state != Link::OFF) stop();
+    joinSsid = ss;
+    WiFi.mode(WIFI_STA);
+    WiFi.setHostname("stagetimer");
+    WiFi.begin(ss.c_str(), pw.c_str());
+    joinStarted = millis();
+    state = Link::JOINING;
     on = true;
 }
 
 void stop() {
-    if (!on) return;
-    server->stop();
-    delete server;
-    server = nullptr;
-    dns->stop();
-    delete dns;
-    dns = nullptr;
-    WiFi.softAPdisconnect(true);
+    if (state == Link::OFF) return;
+    if (server) {
+        server->stop();
+        delete server;
+        server = nullptr;
+    }
+    if (dns) {
+        dns->stop();
+        delete dns;
+        dns = nullptr;
+    }
+    MDNS.end();
+    if (state == Link::AP) WiFi.softAPdisconnect(true);
+    else WiFi.disconnect(true);
     WiFi.mode(WIFI_OFF);
+    state = Link::OFF;
     on = false;
 }
 
-bool running() { return on; }
+bool running() { return state != Link::OFF; }
+Link link() { return state; }
 
 void loop() {
-    if (!on) return;
-    dns->processNextRequest();
-    server->handleClient();
+    if (state == Link::JOINING) {
+        if (WiFi.status() == WL_CONNECTED) {
+            startServer();
+            if (MDNS.begin("stagetimer")) MDNS.addService("http", "tcp", 80);
+            state = Link::JOINED;
+        } else if (millis() - joinStarted > 25000) {
+            WiFi.disconnect(true);
+            WiFi.mode(WIFI_OFF);
+            state = Link::FAILED;
+        }
+        return;
+    }
+    if (state == Link::JOINED && WiFi.status() != WL_CONNECTED) {
+        // Phone hotspot went away: keep trying quietly; the screen shows it.
+        return;
+    }
+    if (dns) dns->processNextRequest();
+    if (server) server->handleClient();
 }
 
-String ssid() { return apName; }
+String ssid() { return state == Link::AP ? apName : joinSsid; }
 String password() { return AP_PASS; }
-String url() { return "http://" + WiFi.softAPIP().toString(); }
+String url() {
+    IPAddress ip = state == Link::AP ? WiFi.softAPIP() : WiFi.localIP();
+    return "http://" + ip.toString();
+}
 uint32_t clockSyncCount() { return syncs; }
 
 }  // namespace WebExport

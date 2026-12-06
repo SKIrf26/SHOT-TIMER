@@ -255,8 +255,16 @@ int main(int argc, char **argv) {
         tapText(LV_SYMBOL_SETTINGS);
         tapText("Phone link");
         shot("27_phone_off");
-        tapText("Turn on phone link");
-        shot("28_phone_on");
+        scrollDown(300);
+        shot("27b_phone_off_scrolled");
+        tapText("Join my phone's hotspot");
+        pump(600);
+        shot("28_phone_joined");
+        tapText("Turn off phone link");
+        pump(600);
+        tapText("Start the timer's Wi-Fi");
+        pump(600);
+        shot("29_phone_ap");
         tapText("Turn off phone link");
         back();
     }

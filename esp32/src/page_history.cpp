@@ -24,8 +24,10 @@ static void updateWifiCard() {
     }
     lv_obj_remove_flag(wifiCard, LV_OBJ_FLAG_HIDDEN);
     label(wifiCard, LV_SYMBOL_WIFI "  Phone link is on", &font_ui_16, P.primary);
-    String t = "Network " + WebExport::ssid() + ", password " + WebExport::password() + ". Open " + WebExport::url() +
-               " for the phone app and downloads.";
+    String t = WebExport::link() == WebExport::Link::AP
+                   ? "Network " + WebExport::ssid() + ", password " + WebExport::password() + ". Open " + WebExport::url() +
+                         " for the phone app and downloads."
+                   : "On " + WebExport::ssid() + ". Open " + WebExport::url() + " on your phone for the app and downloads.";
     wrapLabel(wifiCard, t.c_str(), &font_ui_16, P.onBg);
     lv_obj_t *b = button(wifiCard, "Turn off phone link", P.surfaceVar, P.onBg, &font_ui_16, [] {
         WebExport::stop();

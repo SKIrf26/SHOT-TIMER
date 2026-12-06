@@ -28,6 +28,11 @@ bool exportCsv();
 String csv();
 
 // Shots fired counter: lifetime count kept in flash.
+// The phone's own hotspot, for the "join my phone" link mode (kept out of the settings JSON).
+String hotspotSsid();
+String hotspotPass();
+void setHotspot(const String &ssid, const String &pass);
+
 uint32_t lifetimeShots();
 void setLifetimeShots(uint32_t n);
 void writeAllJson(Print &out);

@@ -137,19 +137,25 @@ uint32_t highestNumber() { return sim.counter; }
 uint32_t version() { return ver; }
 bool exportCsv() { return true; }
 String csv() { return ""; }
+String hotspotSsid() { return "Ski's iPhone"; }
+String hotspotPass() { return "secret12"; }
+void setHotspot(const String &, const String &) {}
 uint32_t lifetimeShots() { return 1234; }
 void setLifetimeShots(uint32_t) {}
 void writeAllJson(Print &) {}
 }  // namespace Storage
 
 namespace WebExport {
-void start() { sim.wifi = true; }
-void stop() { sim.wifi = false; }
+static Link L = Link::OFF;
+void start() { sim.wifi = true; L = Link::AP; }
+void join(const String &, const String &) { sim.wifi = true; L = Link::JOINED; }
+void stop() { sim.wifi = false; L = Link::OFF; }
 bool running() { return sim.wifi; }
+Link link() { return L; }
 void loop() {}
-String ssid() { return "StageTimer-3F2A"; }
+String ssid() { return L == Link::AP ? "StageTimer-3F2A" : "Ski's iPhone"; }
 String password() { return "shottimer"; }
-String url() { return "http://192.168.4.1"; }
+String url() { return L == Link::AP ? "http://192.168.4.1" : "http://172.20.10.4"; }
 uint32_t clockSyncCount() { return 0; }
 }  // namespace WebExport
 

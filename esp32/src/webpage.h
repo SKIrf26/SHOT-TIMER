@@ -81,6 +81,11 @@ td .s{color:var(--dim);font-size:11px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .note{color:var(--dim);font-size:12px;margin:8px 4px}
 .hide{display:none!important}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.sheet{background:var(--p1);border:1px solid var(--ln);border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:560px}
+.sheet h3{margin:0 0 8px;font-size:18px}.sheet p{color:var(--dim);margin:0 0 14px}
+.sheet .btn{margin-top:8px}
 </style></head><body>
 <header><div class="logo"></div><div class="brand">Stage Timer<small id="sub">Phone link</small></div>
 <div class="stat"><span>Battery</span><b id="bat" class="mono">--</b></div></header>
@@ -91,7 +96,12 @@ td .s{color:var(--dim);font-size:11px}
 </section>
 <section id="t-set" class="hide"><div id="sform"></div>
 <div style="display:flex;gap:10px;margin:18px 0"><button class="btn w" id="save">Save to timer</button><button class="btn g" id="beep">Test beep</button></div>
-<p class="note">Changes can't be saved while a string is running.</p></section>
+<p class="note">Changes can't be saved while a string is running.</p>
+<h2>Phone hotspot</h2><div class="card">
+<p class="note" style="margin-top:0">For drill videos, the timer can join your phone's personal hotspot so your phone keeps its internet. Save the hotspot here, then on the timer pick Phone link, Join my phone's hotspot.</p>
+<div class="row" style="flex-wrap:wrap"><label>Hotspot name</label><input type="text" id="hss" autocomplete="off" autocapitalize="off"></div>
+<div class="row" style="flex-wrap:wrap"><label>Password <small id="hsn"></small></label><input type="text" id="hsp" autocomplete="off" autocapitalize="off" placeholder="unchanged"></div>
+<button class="btn w" id="hsave" style="margin-top:10px">Save hotspot</button></div></section>
 <section id="t-hist" class="hide">
 <h2>Export</h2><div class="grid2">
 <a class="btn g" href="/strings.csv">History CSV</a><a class="btn g" href="/strings.json">History JSON</a>
@@ -108,12 +118,18 @@ td .s{color:var(--dim);font-size:11px}
 <button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>History</button>
 </nav>
 <div class="toast" id="toast"></div>
+<div class="modal" id="vm"><div class="sheet"><h3>Videos need your phone's internet</h3>
+<p>You're on the timer's own Wi-Fi, which has no internet, so the video page can't load. Two ways to watch:</p>
+<p><b style="color:var(--tx)">Best:</b> on the timer, open Settings, Phone link, Join my phone's hotspot. Set up the hotspot in this app's Settings tab first.</p>
+<p><b style="color:var(--tx)">Or:</b> copy the link, leave the timer's Wi-Fi, and open it later.</p>
+<button class="btn w" id="vcopy">Copy video link</button><button class="btn g w" id="vopen">Try to open anyway</button><button class="btn g w" id="vclose">Close</button></div></div>
 <script>
 const $=s=>document.querySelector(s),E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast on'+(bad?' bad':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='toast',1800)}
 fetch('/time?ms='+Date.now()+'&tz='+new Date().getTimezoneOffset(),{method:'POST'});
-function info(){fetch('/api/info').then(r=>r.json()).then(i=>{$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver}).catch(()=>{})}
+let LINK='ap';
+function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver}).catch(()=>{})}
 info();setInterval(info,15000);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
 ['drills','set','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='hist')hist();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});
@@ -135,6 +151,11 @@ else if(ci<=d.steps.length)h=`<div class="k">STEP ${ci} / ${d.steps.length}</div
 else h=`<div class="k">COACH'S TIP</div><img src="/art/${d.tipArt}.bmp" alt=""><div class="x">${esc(d.tip)}</div><div class="tip">Follow your range's rules. Wear eye and ear protection.</div>`;
 f.innerHTML=h;$('#dots').innerHTML=Array.from({length:n},(_,k)=>`<i class="${k==ci?'on':''}"></i>`).join('');
 $('#lp').disabled=ci==0;$('#ln').disabled=ci==n-1;$('#lf').scrollTop=0}
+$('#vid').onclick=e=>{if(LINK!='ap')return;e.preventDefault();$('#vm').classList.add('on')};
+$('#vclose').onclick=()=>$('#vm').classList.remove('on');
+$('#vopen').onclick=()=>{$('#vm').classList.remove('on');window.open(cur.v,'_blank')};
+$('#vcopy').onclick=()=>{const t=cur.v;const done=()=>toast('Link copied');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>fb());else fb();
+ function fb(){const a=E('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(x){prompt('Copy this link',t)}a.remove()}};
 $('#lx').onclick=()=>$('#les').classList.remove('on');
 $('#lp').onclick=()=>{if(ci>0){ci--;show()}};$('#ln').onclick=()=>{if(ci<cur.steps.length+1){ci++;show()}};
 let sx=null;$('#lf').addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
@@ -155,7 +176,10 @@ const S=[['Mode & match',[['appMode','Mode','sel',MODES.map((m,i)=>[i,m])],['mat
 ['Beep',[['volume','Volume','range','%',0,100,5],['beepFreq','Pitch','num','Hz',500,4000,100],['beepDur','Length','num','ms',100,1000,50]]],
 ['Display',[['outdoor','Outdoor theme','bool'],['brightness','Brightness','range','%',10,100,5]]]];
 let SET={};
-function loadSet(){fetch('/api/settings').then(r=>r.json()).then(s=>{SET=s;form()})}
+function loadSet(){fetch('/api/settings').then(r=>r.json()).then(s=>{SET=s;form()});
+ fetch('/api/hotspot').then(r=>r.json()).then(h=>{$('#hss').value=h.ssid;$('#hsn').textContent=h.saved?'Saved. Leave empty to keep it.':''})}
+$('#hsave').onclick=()=>fetch('/api/hotspot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid:$('#hss').value,pass:$('#hsp').value})})
+ .then(r=>{if(!r.ok)throw r;$('#hsp').value='';toast('Hotspot saved');loadSet()}).catch(()=>toast('Not saved',1));
 function form(){const F=$('#sform');F.innerHTML='';S.forEach(([g,fs])=>{F.appendChild(E('h2',null,esc(g)));const c=E('div','card');
 fs.forEach(([k,l,t,a,lo,hi,st,hint])=>{const r=E('div','row');let lab=`<label>${esc(l)}${t=='num'||t=='range'?`<small>${esc(hint||a||'')}</small>`:t=='text'&&a?`<small>${esc(a)}</small>`:''}</label>`;
 let inp;const v=SET[k];
