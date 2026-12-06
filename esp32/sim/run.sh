@@ -19,7 +19,7 @@ if [ ! -f obj/lvgl.a ]; then
   wait
   ar rcs obj/lvgl.a obj/lvgl/*.o
 fi
-SRC="$E/src/models.cpp $E/src/drills.cpp $E/src/drill_art.cpp $E/src/ui.cpp $E/src/ui_common.cpp $(ls $E/src/page_*.cpp) $E/src/font_*.c"
+SRC="$E/src/models.cpp $E/src/drills.cpp $E/src/drill_art.cpp $E/src/ui.cpp $E/src/intro.cpp $E/src/ui_common.cpp $(ls $E/src/page_*.cpp) $E/src/font_*.c"
 mkdir -p obj/core && cp $CORE/WString.cpp $CORE/Print.cpp $CORE/stdlib_noniso.c obj/core/
 gcc -O1 -w $DEF $INC -c obj/core/stdlib_noniso.c -o obj/noniso.o
 for f in $SRC obj/core/WString.cpp obj/core/Print.cpp stubs.cpp sim_main.cpp; do

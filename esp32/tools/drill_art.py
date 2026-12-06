@@ -362,6 +362,13 @@ S["far"] = (g(person("side") + arms("rifle"), 26, 124, 0.7) + g(rifle(), 16, 86,
             text(160, 46, "100+ yd", 14, A))
 
 
+# ---- intro animation pieces (no hits; the app animates the aim line, shot and hit)
+
+S["intro_shooter"] = g(g(person("side") + arms("rifle"), 44, 124) + g(rifle(), 30, 70, 0.55), 0, -62, 1.5)
+
+S["intro_target"] = (g(target(), 200, 124, 1.45) + rect(186, 122, 4, 10, I) + rect(210, 122, 4, 10, I) +
+                     rect(170, 128, 60, 4, I, 2))
+
 ORDER = list(S.keys())
 
 

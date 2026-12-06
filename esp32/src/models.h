@@ -49,6 +49,7 @@ struct TimerSettings {
     int beepVolume = 100;     // 0..100
     int brightness = 100;     // 10..100
     bool longPressStop = true;
+    bool introAnim = true;    // power-on intro animation
 
     // Modes
     AppMode appMode = AppMode::TIMER;

@@ -134,6 +134,11 @@ static void handleInfo() {
     d["battery"] = Board::battery().percent;
     d["active"] = Timer::state().isActive();
     d["mode"] = appModeKey(UI::S().appMode);
+    if (UI::S().introAnim) {
+        JsonArray a = d["intro"].to<JsonArray>();
+        a.add((int)ART_INTRO_SHOOTER);
+        a.add((int)ART_INTRO_TARGET);
+    }
     sendJson(d);
 }
 

@@ -207,6 +207,7 @@ static void openDisplay() {
     lv_obj_t *b = openOverlay("Display");
     TimerSettings &s = S();
     switchRow(b, "Outdoor theme", "Light colors that read well in bright sun.", &s.outdoorTheme, [] { requestRebuild(); });
+    switchRow(b, "Intro animation", "Plays at power-on. Tap or press BOOT to skip.", &s.introAnim);
     intStepper(b, "Brightness", nullptr, &s.brightness, 10, 10, 100, [](int v) {
         Board::setBacklight(v);
         return String(v) + "%";

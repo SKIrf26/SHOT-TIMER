@@ -72,6 +72,9 @@ The **BOOT** button starts and stops in every mode.
   **START SERIES** runs the LOAD countdown (adjustable, or off), then ATTENTION on a red screen for 7 s. The
   screen then turns green with a beep, counts down the window, and ends it with a low beep. Shots outside a
   green window are counted as late. Then type in the series score and press **Save & next**.
+- **Intro.** At power-on a short animation plays: a rifleman aims, fires and hits the target, then the title
+  comes up. It lasts under five seconds. Tap the screen or press BOOT to skip it, or switch it off in Settings,
+  Display, Intro animation. The phone app plays the same intro once each time you open it.
 - **Phone link.** Settings, Phone link. Two ways to connect the phone app (every setting, all 40 drill lessons with
   pictures, recent strings, CSV and JSON downloads):
   - **Join my phone's hotspot (best):** turn on the phone's personal hotspot, type its name and password on the timer

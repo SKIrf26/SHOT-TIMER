@@ -10,6 +10,7 @@
 #include "ui.h"
 #include "ui_pages.h"
 #include "drills.h"
+#include "intro.h"
 
 static const int W = 320, H = 480;
 static uint16_t fb[W * H];
@@ -38,10 +39,14 @@ static void pump(int ms = 300) {
     }
 }
 
+static void shotNow(const char *name);
 static void shot(const char *name) {
     pump(400);
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(nullptr);
+    shotNow(name);
+}
+static void shotNow(const char *name) {
     std::string path = outDir + "/" + name + ".ppm";
     FILE *f = fopen(path.c_str(), "wb");
     fprintf(f, "P6 %d %d 255\n", W, H);
@@ -190,9 +195,22 @@ int main(int argc, char **argv) {
         Storage::save(s);
     }
 
-    UI::begin(disp);
-    pump(500);
     const char *only = argc > 2 ? argv[2] : nullptr;
+    UI::begin(disp);
+    if (only && !strcmp(only, "intro")) {
+        uint32_t start = millis();
+        int frames[] = {300, 800, 1250, 1700, 1980, 2060, 2250, 2600, 3000, 3800};
+        for (int f : frames) {
+            while (millis() - start < (uint32_t)f) pump(10);
+            char n[32];
+            snprintf(n, sizeof n, "intro_%04d", f);
+            lv_refr_now(nullptr);
+            shotNow(n);
+        }
+        return 0;
+    }
+    Intro::skip();
+    pump(800);
     auto want = [&](const char *n) { return !only || strstr(n, only); };
 
     // ---- shot timer

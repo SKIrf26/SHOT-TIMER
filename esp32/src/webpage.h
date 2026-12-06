@@ -86,7 +86,54 @@ td .s{color:var(--dim);font-size:11px}
 .sheet{background:var(--p1);border:1px solid var(--ln);border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:560px}
 .sheet h3{margin:0 0 8px;font-size:18px}.sheet p{color:var(--dim);margin:0 0 14px}
 .sheet .btn{margin-top:8px}
+#intro{position:fixed;inset:0;z-index:50;background:#1b1f24;overflow:hidden;display:flex;align-items:center;justify-content:center;transition:opacity .4s}
+#intro.out{opacity:0;pointer-events:none}
+#intro::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(236,239,242,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(236,239,242,.04) 1px,transparent 1px);background-size:32px 32px}
+#iw{position:relative;width:320px;height:480px;flex:none}
+#iw>*,#ikick>*{position:absolute}#iw img{display:block;mix-blend-mode:lighten}
+#iw .a{opacity:0;animation-fill-mode:forwards;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+#ish{left:-6px;top:196px;width:264px;height:132px;animation:inl .8s .2s}
+#itg{left:56px;top:208px;width:264px;height:132px;animation:inr .8s .35s}
+#ign{left:0;top:320px;height:3px;width:320px;background:#8b939c;border-radius:2px;transform-origin:left;animation:grow .6s 0s}
+#ilz{left:0;top:0;width:320px;height:480px;overflow:visible}
+#ilz line{stroke:#ff6b1a;stroke-width:2;stroke-dasharray:6 5;animation:fade .25s 2s forwards}
+#iret{left:256px;top:283px;width:0;height:0}
+#iret i{position:absolute;border:2px solid #ff6b1a;border-radius:50%;left:-45px;top:-45px;width:90px;height:90px;opacity:0;animation:ret .85s 1.15s forwards}
+#iflash{left:181px;top:251px;width:0;height:0}
+#iflash i{position:absolute;left:-16px;top:-16px;width:32px;height:32px;border-radius:50%;background:#ff6b1a;opacity:0;animation:flash .3s 2s forwards}
+#ihit{left:256px;top:283px;width:0;height:0}
+#ihit b{position:absolute;left:-11px;top:-11px;width:22px;height:22px;opacity:0;animation:pop .35s 2s forwards}
+#ihit b::before,#ihit b::after{content:"";position:absolute;left:9px;top:-3px;width:4px;height:28px;background:#ff6b1a;border-radius:2px;transform:rotate(45deg)}
+#ihit b::after{transform:rotate(-45deg)}
+#ihit i{position:absolute;border:3px solid #ff6b1a;border-radius:50%;left:-5px;top:-5px;width:10px;height:10px;opacity:0;animation:rip .7s 2s forwards}
+#ikick{left:0;top:0;width:320px;height:480px;animation:kick .35s 2s}
+.ittl{left:0;width:320px;text-align:center;font:800 48px/1 system-ui,sans-serif;letter-spacing:6px}
+#it1{top:28px;color:#eceff2;animation:up .45s 2.35s}#it2{top:82px;color:#ff6b1a;animation:up .45s 2.53s}
+#ibar{left:100px;top:148px;width:120px;height:4px;border-radius:2px;background:#ff6b1a;transform:scaleX(0);animation:bar .45s 2.75s forwards}
+#isub{left:0;top:162px;width:320px;text-align:center;font:600 13px system-ui,sans-serif;letter-spacing:2px;color:#8b939c;animation:fadein .45s 2.95s}
+#iclk{left:0;top:340px;width:320px;text-align:center;font:500 88px/1 ui-monospace,Menlo,Consolas,monospace;color:#eceff2;opacity:0}
+#iclk.on{opacity:1}#iclk.hit{color:#ff6b1a}
+#iskip{left:0;top:452px;width:320px;text-align:center;font-size:13px;color:#8b939c}
+@keyframes inl{from{opacity:0;transform:translateX(-200px)}to{opacity:1;transform:none}}
+@keyframes inr{from{opacity:0;transform:translateX(200px)}to{opacity:1;transform:none}}
+@keyframes grow{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}
+@keyframes ret{0%{opacity:0;transform:scale(1)}30%{opacity:1}100%{opacity:1;transform:scale(.29)}}
+@keyframes flash{0%{opacity:1;transform:scale(.2)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.4)}}
+@keyframes pop{0%{opacity:1;transform:scale(2)}100%{opacity:1;transform:scale(1)}}
+@keyframes rip{0%{opacity:.9}100%{opacity:0;width:110px;height:110px;left:-55px;top:-55px}}
+@keyframes kick{0%{transform:translateX(-7px)}40%{transform:translateX(3px)}100%{transform:none}}
+@keyframes up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes bar{to{opacity:1;transform:scaleX(1)}}
+@keyframes fadein{to{opacity:1}}
+@keyframes fade{to{opacity:0}}
 </style></head><body>
+<div id="intro" class="hide"><div id="iw">
+<div id="ikick"><div id="ign" class="a"></div><img id="ish" class="a" alt=""><img id="itg" class="a" alt="">
+<svg id="ilz" viewBox="0 0 320 480"><line x1="181" y1="251" x2="181" y2="251"/></svg>
+<div id="iret"><i></i></div><div id="iflash"><i></i></div><div id="ihit"><i></i><b></b></div></div>
+<div id="it1" class="ittl a">STAGE</div><div id="it2" class="ittl a">TIMER</div><div id="ibar"></div>
+<div id="isub" class="a">SHOT TIMER &middot; DRILLS &middot; SCORING</div>
+<div id="iclk" class="mono">0.00</div><div id="iskip">tap to skip</div></div></div>
 <header><div class="logo"></div><div class="brand">Stage Timer<small id="sub">Phone link</small></div>
 <div class="stat"><span>Battery</span><b id="bat" class="mono">--</b></div></header>
 <main>
@@ -128,8 +175,18 @@ const $=s=>document.querySelector(s),E=(t,c,h)=>{const e=document.createElement(
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast on'+(bad?' bad':'');clearTimeout(t._h);t._h=setTimeout(()=>t.className='toast',1800)}
 fetch('/time?ms='+Date.now()+'&tz='+new Date().getTimezoneOffset(),{method:'POST'});
+// ---- intro, once per browser session
+function intro(ids){const I=$('#intro');if(!ids||sessionStorage.introSeen||!I)return;sessionStorage.introSeen=1;
+let done=false,raf;const end=()=>{if(done)return;done=true;cancelAnimationFrame(raf);I.classList.add('out');setTimeout(()=>I.remove(),450)};
+I.onclick=end;const W=$('#iw'),fit=()=>W.style.transform='scale('+Math.min(innerWidth/320,innerHeight/480)+')';fit();addEventListener('resize',fit);
+let n=0;const go=()=>{if(++n<2)return;I.classList.remove('hide');const t0=performance.now(),C=$('#iclk');
+ const L=$('#ilz line');const tick=t=>{const e=t-t0,k=Math.max(0,Math.min(1,(e-1150)/600)),q=1-(1-k)*(1-k);L.setAttribute('x2',181+75*q);L.setAttribute('y2',251+32*q);if(e>=1150&&e<2000){C.className='mono on';C.textContent=((e-1150)/1000).toFixed(2)}
+ else if(e>=2000&&!C.classList.contains('hit')){C.className='mono on hit';C.textContent='0.85'}
+ if(e>4700)return end();raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)};
+[['#ish',ids[0]],['#itg',ids[1]]].forEach(([q,a])=>{const m=$(q);m.onload=go;m.onerror=end;m.src='/art/'+a+'.bmp'});
+setTimeout(()=>{if(n<2)end()},2500)}
 let LINK='ap';
-function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver}).catch(()=>{})}
+function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver;intro(i.intro)}).catch(()=>{})}
 info();setInterval(info,15000);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
 ['drills','set','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='hist')hist();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});
@@ -174,7 +231,7 @@ const S=[['Mode & match',[['appMode','Mode','sel',MODES.map((m,i)=>[i,m])],['mat
  ['echo','Echo / recoil reject','num','ms',0,400,10],['echoLevel','Ignore quieter echoes','bool']]],
 ['Stopping',[['longStop','Hold to stop','bool'],['autoStop','Auto-stop after quiet','num','s (0 = off)',0,120,1],['maxShots','Stop after shots','num','0 = off',0,99,1]]],
 ['Beep',[['volume','Volume','range','%',0,100,5],['beepFreq','Pitch','num','Hz',500,4000,100],['beepDur','Length','num','ms',100,1000,50]]],
-['Display',[['outdoor','Outdoor theme','bool'],['brightness','Brightness','range','%',10,100,5]]]];
+['Display',[['outdoor','Outdoor theme','bool'],['intro','Intro animation at power-on','bool'],['brightness','Brightness','range','%',10,100,5]]]];
 let SET={};
 function loadSet(){fetch('/api/settings').then(r=>r.json()).then(s=>{SET=s;form()});
  fetch('/api/hotspot').then(r=>r.json()).then(h=>{$('#hss').value=h.ssid;$('#hsn').textContent=h.saved?'Saved. Leave empty to keep it.':''})}

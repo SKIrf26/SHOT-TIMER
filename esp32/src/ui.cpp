@@ -3,6 +3,7 @@
 
 #include "board.h"
 #include "drills.h"
+#include "intro.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui_pages.h"
@@ -204,9 +205,14 @@ void begin(lv_display_t *disp) {
         if (x.isPractical()) Review::open(x, true);
     });
     buildAll();
+    if (S().introAnim) Intro::play();
 }
 
 void onBootButton() {
+    if (Intro::active()) {
+        Intro::skip();
+        return;
+    }
     if (overlayOpen()) {
         if (busy()) return;
         closeOverlay();

@@ -147,6 +147,7 @@ void TimerSettings::toJson(JsonObject o) const {
     o["volume"] = beepVolume;
     o["brightness"] = brightness;
     o["longStop"] = longPressStop;
+    o["intro"] = introAnim;
     o["appMode"] = (int)appMode;
     o["match"] = matchName;
     o["uspsaDiv"] = uspsaDivision;
@@ -178,6 +179,7 @@ void TimerSettings::fromJson(JsonObjectConst o) {
     beepVolume = o["volume"] | d.beepVolume;
     brightness = o["brightness"] | d.brightness;
     longPressStop = o["longStop"] | d.longPressStop;
+    introAnim = o["intro"] | d.introAnim;
     int am = o["appMode"] | 0;
     appMode = (am >= 0 && am <= 5) ? (AppMode)am : AppMode::TIMER;
     matchName = String((const char *)(o["match"] | ""));

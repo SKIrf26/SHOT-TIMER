@@ -59,6 +59,8 @@ enum Art : uint8_t {
     ART_BULLSEYE,
     ART_MALFUNCTION,
     ART_FAR,
+    ART_INTRO_SHOOTER,
+    ART_INTRO_TARGET,
     ART_END,
 };
 constexpr int ART_COUNT = ART_END - 1;
