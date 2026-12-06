@@ -131,7 +131,40 @@ static ShotString practical(const char *disc, const char *stage, double t, int a
     return s;
 }
 
+#include <ArduinoJson.h>
+#include "drill_art.h"
+static void dumpDrills(const char *path) {
+    JsonDocument d;
+    JsonArray arr = d.to<JsonArray>();
+    for (int k = 0; k < 2; k++) {
+        DrillKind kind = (DrillKind)k;
+        int n;
+        const Drill *list = Drills::list(kind, n);
+        for (int i = 0; i < n; i++) {
+            const Drill &x = list[i];
+            JsonObject o = arr.add<JsonObject>();
+            o["k"] = k == 0 ? "pistol" : "rifle";
+            o["n"] = x.name; o["s"] = x.summary; o["dist"] = x.distance; o["tgt"] = x.target; o["rds"] = x.rounds;
+            o["start"] = x.start; o["par"] = x.par; o["goal"] = x.goal; o["tip"] = x.tip; o["tipArt"] = (int)ART_TIP;
+            o["v"] = Drills::videoUrl(kind, x).c_str();
+            JsonArray st = o["steps"].to<JsonArray>();
+            JsonArray art = o["art"].to<JsonArray>();
+            art.add(Drills::art(kind, i, 0));
+            for (int s = 0; s < 7 && x.steps[s]; s++) { st.add(x.steps[s]); art.add(Drills::art(kind, i, s + 1)); }
+        }
+    }
+    std::string out;
+    serializeJson(d, out);
+    FILE *f = fopen(path, "w");
+    fwrite(out.c_str(), 1, out.size(), f);
+    fclose(f);
+}
+
 int main(int argc, char **argv) {
+    if (argc > 2 && !strcmp(argv[1], "--drills-json")) {
+        dumpDrills(argv[2]);
+        return 0;
+    }
     if (argc > 1) outDir = argv[1];
     lv_init();
     lv_tick_set_cb(millis);
@@ -217,6 +250,15 @@ int main(int argc, char **argv) {
             shot(n);
             back();
         }
+    }
+    if (want("phone")) {
+        tapText(LV_SYMBOL_SETTINGS);
+        tapText("Phone link");
+        shot("27_phone_off");
+        tapText("Turn on phone link");
+        shot("28_phone_on");
+        tapText("Turn off phone link");
+        back();
     }
     if (want("counter")) {
         UI::setMode(AppMode::COUNTER);

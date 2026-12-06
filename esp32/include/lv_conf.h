@@ -26,6 +26,7 @@
 #define LV_FONT_MONTSERRAT_48 0
 /* Break lines only at spaces and dashes, so a wrapped line never starts with a space. */
 #define LV_TXT_BREAK_CHARS " -/"
+#define LV_USE_QRCODE 1
 #define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(font_ui_16)
 #define LV_FONT_DEFAULT &font_ui_16
 

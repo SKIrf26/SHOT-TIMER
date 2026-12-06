@@ -72,6 +72,14 @@ The **BOOT** button starts and stops in every mode.
   **START SERIES** runs the LOAD countdown (adjustable, or off), then ATTENTION on a red screen for 7 s. The
   screen then turns green with a beep, counts down the window, and ends it with a low beep. Shots outside a
   green window are counted as late. Then type in the series score and press **Save & next**.
+- **Phone link.** Settings, Phone link turns on the timer's own Wi-Fi network. Scan the QR code on the screen to
+  join (password `shottimer`); the phone app then opens by itself on most phones, or open http://192.168.4.1. On the
+  phone you can change every setting, read all 40 drill lessons with their pictures, see recent strings and download
+  the CSV and JSON exports. Shots can't be timed while the link is on.
+- **Drill videos.** Each drill links to a YouTube search for that drill (on the phone, and as a QR code on the
+  lesson's last card). No openly licensed (Creative Commons) shooting-drill video library exists that we could
+  bundle, and links to single videos break when they're removed, so searches are the reliable option. The phone has
+  no internet while it is on the timer's network: open videos with mobile data, or scan the QR code later.
 - **Practice drills.** 20 pistol and 20 rifle drills (Bill Drill, El Presidente, F.A.S.T., Dot Torture,
   reloads, transitions, rifle position changes, rapid sitting and prone strings, dry fire and more). Tap a drill
   for a lesson: an overview card (distance, target, rounds, start, par, goal), one card per step, and a coach's

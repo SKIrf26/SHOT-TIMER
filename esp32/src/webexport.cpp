@@ -1,14 +1,22 @@
 #include "webexport.h"
 
+#include <ArduinoJson.h>
+#include <DNSServer.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
 #include "board.h"
+#include "drill_art.h"
+#include "drills.h"
 #include "storage.h"
+#include "timer.h"
+#include "ui_common.h"
+#include "webpage.h"
 
 namespace WebExport {
 
 static WebServer *server = nullptr;
+static DNSServer *dns = nullptr;  // answers every name with the timer, so phones open the page by themselves
 static bool on = false;
 static String apName;
 static const char *AP_PASS = "shottimer";
@@ -40,17 +48,17 @@ static String esc(const String &in) {
     return o;
 }
 
-static void handleRoot() {
+static void handleHistoryPage() {
     String h;
     h.reserve(8192);
     h += F("<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-           "<title>Stage Timer</title><style>"
+           "<title>Stage Timer history</title><style>"
            "body{font-family:system-ui,sans-serif;margin:16px;background:#fff;color:#111}"
            "h1{color:#BF360C;font-size:22px;margin:0 0 8px}"
            "a.b{display:inline-block;background:#BF360C;color:#fff;padding:10px 14px;border-radius:8px;text-decoration:none;margin:4px 8px 12px 0}"
            "table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left;font-size:14px}"
            "td.n{font-family:ui-monospace,monospace;text-align:right}#clk{color:#2E7D32;font-size:13px}"
-           "</style></head><body><h1>Stage Timer</h1><div id='clk'></div>"
+           "</style></head><body><h1>Stage Timer</h1><a class='b' href='/'>&larr; Back</a>"
            "<a class='b' href='/strings.csv'>All strings (CSV)</a><a class='b' href='/strings.json'>All strings (JSON)</a>"
            "<a class='b' href='/uspsa.csv'>USPSA stages</a><a class='b' href='/ipsc.csv'>IPSC stages</a>"
            "<a class='b' href='/issf.csv'>ISSF series</a>"
@@ -65,10 +73,7 @@ static void handleRoot() {
              "</td></tr>";
     }
     if (Storage::strings().empty()) h += F("<tr><td colspan='7'>No strings yet.</td></tr>");
-    h += F("</table><script>"
-           "fetch('/time?ms='+Date.now()+'&tz='+new Date().getTimezoneOffset(),{method:'POST'})"
-           ".then(r=>{if(r.ok)document.getElementById('clk').textContent='Timer clock set from this device.'});"
-           "</script></body></html>");
+    h += F("</table></body></html>");
     server->send(200, "text/html", h);
 }
 
@@ -104,6 +109,187 @@ static void handleTime() {
     server->send(200, "text/plain", "ok");
 }
 
+
+// ------------------------------------------------------------------ phone app
+
+static void sendJson(JsonDocument &doc, int code = 200) {
+    String out;
+    serializeJson(doc, out);
+    server->sendHeader("Cache-Control", "no-store");
+    server->send(code, "application/json", out);
+}
+
+static void handleApp() {
+    server->sendHeader("Cache-Control", "no-store");
+    server->send_P(200, "text/html", WEB_PAGE);
+}
+
+static void handleInfo() {
+    JsonDocument d;
+    d["ssid"] = apName;
+    d["ver"] = STAGETIMER_VERSION;
+    d["battery"] = Board::battery().percent;
+    d["active"] = Timer::state().isActive();
+    d["mode"] = appModeKey(UI::S().appMode);
+    sendJson(d);
+}
+
+static void handleGetSettings() {
+    JsonDocument d;
+    UI::S().toJson(d.to<JsonObject>());
+    sendJson(d);
+}
+
+static void handlePostSettings() {
+    JsonDocument in;
+    if (deserializeJson(in, server->arg("plain")) || !in.is<JsonObject>()) {
+        server->send(400, "text/plain", "bad json");
+        return;
+    }
+    if (Timer::state().isActive()) {
+        server->send(409, "text/plain", "a string is running");
+        return;
+    }
+    // Start from the current settings so a partial update keeps everything else.
+    JsonDocument cur;
+    UI::S().toJson(cur.to<JsonObject>());
+    for (JsonPairConst kv : in.as<JsonObjectConst>()) cur[kv.key()] = kv.value();
+    TimerSettings ns = UI::S();
+    ns.fromJson(cur.as<JsonObjectConst>());
+    ns.thresholdDb = constrain(ns.thresholdDb, -60.0f, 0.0f);
+    ns.beepVolume = constrain(ns.beepVolume, 0, 100);
+    ns.brightness = constrain(ns.brightness, 10, 100);
+    ns.beepFreqHz = constrain(ns.beepFreqHz, 300, 5000);
+    ns.beepDurationMs = constrain(ns.beepDurationMs, 50, 2000);
+    UI::S() = ns;
+    UI::settingsChanged();
+    UI::requestRebuild();
+    Board::setBacklight(ns.brightness);
+    handleGetSettings();
+}
+
+static void handleDrills() {
+    JsonDocument d;
+    JsonArray arr = d.to<JsonArray>();
+    for (int k = 0; k < 2; k++) {
+        DrillKind kind = (DrillKind)k;
+        int n;
+        const Drill *list = Drills::list(kind, n);
+        for (int i = 0; i < n; i++) {
+            const Drill &x = list[i];
+            JsonObject o = arr.add<JsonObject>();
+            o["k"] = k == 0 ? "pistol" : "rifle";
+            o["n"] = x.name;
+            o["s"] = x.summary;
+            o["dist"] = x.distance;
+            o["tgt"] = x.target;
+            o["rds"] = x.rounds;
+            o["start"] = x.start;
+            o["par"] = x.par;
+            o["goal"] = x.goal;
+            o["tip"] = x.tip;
+            o["tipArt"] = (int)ART_TIP;
+            o["v"] = Drills::videoUrl(kind, x);
+            JsonArray st = o["steps"].to<JsonArray>();
+            JsonArray art = o["art"].to<JsonArray>();
+            art.add(Drills::art(kind, i, 0));
+            for (int s = 0; s < 7 && x.steps[s]; s++) {
+                st.add(x.steps[s]);
+                art.add(Drills::art(kind, i, s + 1));
+            }
+        }
+    }
+    server->sendHeader("Cache-Control", "max-age=3600");
+    String out;
+    serializeJson(d, out);
+    server->send(200, "application/json", out);
+}
+
+// Lesson picture as a 4-bit BMP, light art on the app's dark card colour.
+static void handleArt() {
+    String uri = server->uri();  // /art/12.bmp
+    int id = uri.substring(5).toInt();
+    const size_t layer = (ART_W + 1) / 2 * ART_H;
+    uint8_t *ink = (uint8_t *)malloc(layer), *acc = (uint8_t *)malloc(layer);
+    if (!ink || !acc || !Drills::unpackArt(id, 0, ink)) {
+        free(ink);
+        free(acc);
+        server->send(404, "text/plain", "no picture");
+        return;
+    }
+    bool hasAcc = Drills::unpackArt(id, 1, acc);
+    const int stride = ((ART_W * 4 + 31) / 32) * 4;
+    const uint32_t dataOff = 14 + 40 + 16 * 4, size = dataOff + stride * ART_H;
+    uint8_t hdr[dataOff] = {0};
+    auto u16 = [&](int o, uint16_t v) { hdr[o] = v; hdr[o + 1] = v >> 8; };
+    auto u32 = [&](int o, uint32_t v) { for (int i = 0; i < 4; i++) hdr[o + i] = v >> (8 * i); };
+    hdr[0] = 'B';
+    hdr[1] = 'M';
+    u32(2, size);
+    u32(10, dataOff);
+    u32(14, 40);
+    u32(18, ART_W);
+    u32(22, ART_H);  // bottom-up rows
+    u16(26, 1);
+    u16(28, 4);
+    u32(34, stride * ART_H);
+    u32(46, 16);
+    // Palette: 0 = card, 1..7 = ink blends, 8..15 = accent blends.
+    const uint8_t bg[3] = {0x1b, 0x1f, 0x24}, inkC[3] = {0xec, 0xef, 0xf2}, accC[3] = {0xff, 0x6b, 0x1a};
+    for (int i = 0; i < 16; i++) {
+        const uint8_t *c = i < 8 ? inkC : accC;
+        int a = i == 0 ? 0 : i < 8 ? i * 255 / 7 : (i - 7) * 255 / 8;
+        for (int ch = 0; ch < 3; ch++) hdr[54 + i * 4 + 2 - ch] = bg[ch] + (c[ch] - bg[ch]) * a / 255;
+    }
+    server->setContentLength(size);
+    server->sendHeader("Cache-Control", "max-age=86400");
+    server->send(200, "image/bmp", "");
+    server->sendContent((const char *)hdr, dataOff);
+    uint8_t row[stride];
+    for (int y = ART_H - 1; y >= 0; y--) {
+        memset(row, 0, stride);
+        for (int x = 0; x < ART_W; x++) {
+            int bi = y * ((ART_W + 1) / 2) + x / 2;
+            int ai = (x & 1) ? (ink[bi] & 15) : (ink[bi] >> 4);
+            int aa = hasAcc ? ((x & 1) ? (acc[bi] & 15) : (acc[bi] >> 4)) : 0;
+            int idx = 0;
+            if (aa && aa >= ai) idx = 8 + (aa * 7 + 7) / 15;
+            else if (ai) idx = 1 + (ai * 6 + 7) / 15;
+            if (idx > 15) idx = 15;
+            row[x / 2] |= (x & 1) ? idx : (idx << 4);
+        }
+        server->sendContent((const char *)row, stride);
+    }
+    free(ink);
+    free(acc);
+}
+
+static void handleHistoryApi() {
+    JsonDocument d;
+    JsonArray arr = d.to<JsonArray>();
+    int n = 0;
+    for (const ShotString &s : Storage::strings()) {
+        if (++n > 100) break;
+        JsonObject o = arr.add<JsonObject>();
+        o["t"] = s.title();
+        o["m"] = s.discipline;
+        o["d"] = s.dateText();
+        o["n"] = s.shots.size();
+        String r;
+        if (s.isPractical() && s.hasHitFactor()) r = "HF " + String(s.hitFactor(), 3);
+        else if (s.discipline == "issf" && s.hasPoints) r = Fmt::num(s.points) + " pts";
+        else r = Fmt::t(s.rawTime()) + " s";
+        o["r"] = r;
+    }
+    sendJson(d);
+}
+
+// Anything unknown (phone connectivity checks included) goes to the app, which makes the phone show it.
+static void handleNotFound() {
+    server->sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
+    server->send(302, "text/plain", "");
+}
+
 void start() {
     if (on) return;
     uint8_t mac[6];
@@ -113,15 +299,31 @@ void start() {
     snprintf(name, sizeof name, "StageTimer-%02X%02X", mac[4], mac[5]);
     apName = name;
     WiFi.softAP(apName.c_str(), AP_PASS);
+    dns = new DNSServer();
+    dns->setErrorReplyCode(DNSReplyCode::NoError);
+    dns->start(53, "*", WiFi.softAPIP());
     server = new WebServer(80);
-    server->on("/", HTTP_GET, handleRoot);
+    server->on("/", HTTP_GET, handleApp);
+    server->on("/history", HTTP_GET, handleHistoryPage);
+    server->on("/api/info", HTTP_GET, handleInfo);
+    server->on("/api/settings", HTTP_GET, handleGetSettings);
+    server->on("/api/settings", HTTP_POST, handlePostSettings);
+    server->on("/api/drills", HTTP_GET, handleDrills);
+    server->on("/api/history", HTTP_GET, handleHistoryApi);
+    server->on("/api/beep", HTTP_POST, [] {
+        if (!Timer::state().isActive()) Timer::testBeep();
+        server->send(200, "text/plain", "ok");
+    });
     server->on("/strings.csv", HTTP_GET, handleCsv);
     server->on("/strings.json", HTTP_GET, handleJson);
     server->on("/time", HTTP_POST, handleTime);
     server->on("/uspsa.csv", HTTP_GET, [] { sendCsv("stagetimer-uspsa.csv", practicalCsv(Storage::strings(), "uspsa")); });
     server->on("/ipsc.csv", HTTP_GET, [] { sendCsv("stagetimer-ipsc.csv", practicalCsv(Storage::strings(), "ipsc")); });
     server->on("/issf.csv", HTTP_GET, [] { sendCsv("stagetimer-issf.csv", issfCsv(Storage::strings())); });
-    server->onNotFound([] { server->send(404, "text/plain", "not found"); });
+    server->onNotFound([] {
+        if (server->uri().startsWith("/art/")) handleArt();
+        else handleNotFound();
+    });
     server->begin();
     on = true;
 }
@@ -131,6 +333,9 @@ void stop() {
     server->stop();
     delete server;
     server = nullptr;
+    dns->stop();
+    delete dns;
+    dns = nullptr;
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_OFF);
     on = false;
@@ -139,7 +344,9 @@ void stop() {
 bool running() { return on; }
 
 void loop() {
-    if (on) server->handleClient();
+    if (!on) return;
+    dns->processNextRequest();
+    server->handleClient();
 }
 
 String ssid() { return apName; }

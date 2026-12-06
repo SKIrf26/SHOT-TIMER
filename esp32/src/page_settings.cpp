@@ -5,6 +5,7 @@
 #include "timer.h"
 #include "ui.h"
 #include "ui_pages.h"
+#include "webexport.h"
 
 namespace SettingsPage {
 using namespace UI;
@@ -217,7 +218,7 @@ static void openAbout() {
     lv_obj_t *b = openOverlay("Clock & about", [] { clockLbl = nullptr; });
     section(b, "Clock");
     clockLbl = wrapLabel(b, "", &font_ui_16, P.onBg);
-    wrapLabel(b, "To set the clock, turn on Wi-Fi export in History and open its page on your phone.",
+    wrapLabel(b, "To set the clock, turn on the phone link (Settings) and open its page on your phone.",
               &font_ui_14, P.onBgDim);
     section(b, "Storage");
     String st = Storage::sdOk() ? "SD card OK. " + String(Storage::strings().size()) + " strings saved." : String("No SD card. History is kept until power off.");
@@ -243,6 +244,7 @@ static const Entry ENTRIES[] = {
     {LV_SYMBOL_STOP, "Stopping", openStopping},
     {LV_SYMBOL_VOLUME_MAX, "Beep", openBeep},
     {LV_SYMBOL_IMAGE, "Display", openDisplay},
+    {LV_SYMBOL_WIFI, "Phone link", PhoneLink::open},
     {LV_SYMBOL_SETTINGS, "Clock & about", openAbout},
 };
 static constexpr int N_ENTRIES = sizeof(ENTRIES) / sizeof(ENTRIES[0]);
@@ -267,6 +269,7 @@ static String subtitle(int i) {
         }
         case 4: return String(s.beepFreqHz) + " Hz · " + String(s.beepDurationMs) + " ms · " + String(s.beepVolume) + "%";
         case 5: return String(s.outdoorTheme ? "Outdoor theme" : "Dark theme") + " · " + String(s.brightness) + "%";
+        case 6: return WebExport::running() ? "On · " + WebExport::ssid() : String("Settings and lessons on your phone");
         default: return Board::rtcValid() ? Fmt::date(Board::nowMs()) : String("Clock not set");
     }
 }
@@ -305,8 +308,10 @@ void build(lv_obj_t *pg) {
 }
 
 void update() {
-    if (shownSettings != settingsVersion()) {
+    static bool shownLink = false;
+    if (shownSettings != settingsVersion() || shownLink != WebExport::running()) {
         shownSettings = settingsVersion();
+        shownLink = WebExport::running();
         for (int i = 0; i < N_ENTRIES; i++) lv_label_set_text(menuSub[i], subtitle(i).c_str());
     }
     const TimerState &st = Timer::state();

@@ -83,7 +83,7 @@ static void onEvent(const Audio::Event &e) {
 
 static void startSeries() {
     if (WebExport::running()) {
-        toast("Turn off Wi-Fi export first (History page).");
+        toast("Turn off the phone link first (Settings or History).");
         return;
     }
     shots.clear();

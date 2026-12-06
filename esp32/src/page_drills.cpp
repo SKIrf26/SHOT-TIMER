@@ -82,26 +82,6 @@ static constexpr size_t ART_BYTES = (ART_W + 1) / 2 * ART_H;
 static uint8_t *artBuf[2] = {nullptr, nullptr};
 static lv_image_dsc_t artDsc[2];
 
-static bool unpack(const uint8_t *src, size_t len, uint8_t *dst) {
-    size_t o = 0;
-    for (size_t i = 0; i < len;) {
-        uint8_t h = src[i++];
-        if (h < 128) {
-            size_t n = h + 1;
-            if (o + n > ART_BYTES || i + n > len) return false;
-            memcpy(dst + o, src + i, n);
-            i += n;
-            o += n;
-        } else {
-            size_t n = 257 - h;
-            if (o + n > ART_BYTES || i >= len) return false;
-            memset(dst + o, src[i++], n);
-            o += n;
-        }
-    }
-    return o == ART_BYTES;
-}
-
 static void freeArt() {
     for (int i = 0; i < 2; i++) {
         lv_image_cache_drop(&artDsc[i]);
@@ -119,13 +99,12 @@ static void picture(lv_obj_t *parent, uint8_t art) {
     lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(box, LV_OBJ_FLAG_GESTURE_BUBBLE);
     const uint8_t *src[2] = {a.ink, a.accent};
-    size_t len[2] = {a.inkLen, a.accentLen};
     lv_color_t col[2] = {P.onBg, P.primary};
     for (int i = 0; i < 2; i++) {
         if (!src[i]) continue;
         lv_image_cache_drop(&artDsc[i]);
         if (!artBuf[i]) artBuf[i] = (uint8_t *)lv_malloc(ART_BYTES);
-        if (!artBuf[i] || !unpack(src[i], len[i], artBuf[i])) continue;
+        if (!artBuf[i] || !Drills::unpackArt(art, i, artBuf[i])) continue;
         lv_image_dsc_t &d = artDsc[i];
         memset(&d, 0, sizeof d);
         d.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -205,8 +184,21 @@ static void showCard(int i) {
         centered(L.content, d.steps[L.card - 1], &font_ui_20, P.onBg);
     } else {
         centered(L.content, "COACH'S TIP", &font_ui_14, P.primary);
-        picture(L.content, ART_TIP);
         centered(L.content, d.tip, &font_ui_20, P.onBg);
+        // Demo videos: a QR code the phone camera opens (on mobile data, not the timer's Wi-Fi).
+        lv_obj_t *vr = row(L.content);
+        lv_obj_set_style_pad_column(vr, 12, 0);
+        lv_obj_set_flex_align(vr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        String url = Drills::videoUrl(kind, d);
+        lv_obj_t *q = lv_qrcode_create(vr);
+        lv_qrcode_set_size(q, 120);
+        lv_qrcode_set_dark_color(q, lv_color_black());
+        lv_qrcode_set_light_color(q, lv_color_white());
+        lv_qrcode_update(q, url.c_str(), url.length());
+        lv_obj_set_style_border_color(q, lv_color_white(), 0);
+        lv_obj_set_style_border_width(q, 5, 0);
+        lv_obj_t *vl = wrapLabel(vr, "Scan with your phone camera for demo videos of this drill.", &font_ui_14, P.onBg);
+        lv_obj_set_width(vl, 120);
         centered(L.content, "Follow your range's rules. Wear eye and ear protection.", &font_ui_14, P.onBgDim);
     }
 

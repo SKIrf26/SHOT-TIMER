@@ -62,6 +62,10 @@ namespace Review {
 void open(const ShotString &s, bool justShot = false);
 }
 
+namespace PhoneLink {
+void open();
+}
+
 namespace ModeMenu {
 void open();
 }

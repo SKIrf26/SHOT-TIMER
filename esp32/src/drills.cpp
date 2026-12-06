@@ -304,4 +304,46 @@ uint8_t art(DrillKind kind, int index, int card) {
     if (card < 0 || card > 7 || index < 0 || index >= 20) return 0;
     return kind == DrillKind::PISTOL ? PISTOL_ART[index][card] : RIFLE_ART[index][card];
 }
+
+bool unpackArt(uint8_t a, int layer, uint8_t *dst) {
+    if (!a || a > ART_COUNT) return false;
+    const DrillArt &d = DRILL_ART[a - 1];
+    const uint8_t *src = layer ? d.accent : d.ink;
+    size_t len = layer ? d.accentLen : d.inkLen;
+    if (!src) return false;
+    const size_t total = (ART_W + 1) / 2 * ART_H;
+    size_t o = 0;
+    for (size_t i = 0; i < len;) {
+        uint8_t h = src[i++];
+        if (h < 128) {
+            size_t n = h + 1;
+            if (o + n > total || i + n > len) return false;
+            memcpy(dst + o, src + i, n);
+            i += n;
+            o += n;
+        } else {
+            size_t n = 257 - h;
+            if (o + n > total || i >= len) return false;
+            memset(dst + o, src[i++], n);
+            o += n;
+        }
+    }
+    return o == total;
+}
+
+String videoUrl(DrillKind kind, const Drill &d) {
+    String q = String(d.name) + (kind == DrillKind::PISTOL ? " pistol" : " rifle") + " drill";
+    String out = "https://www.youtube.com/results?search_query=";
+    for (size_t i = 0; i < q.length(); i++) {
+        char c = q[i];
+        if (isalnum((unsigned char)c)) out += c;
+        else if (c == ' ') out += '+';
+        else {
+            char b[4];
+            snprintf(b, sizeof b, "%%%02X", (unsigned char)c);
+            out += b;
+        }
+    }
+    return out;
+}
 }  // namespace Drills

@@ -43,7 +43,7 @@ static void startOrStop(bool fromHold) {
         Timer::stop();
     } else {
         if (WebExport::running()) {
-            toast("Turn off Wi-Fi export first (History page).");
+            toast("Turn off the phone link first (Settings or History).");
             return;
         }
         hideKeyboard();
@@ -180,7 +180,7 @@ void update() {
         info = st.error;
         infoColor = P.error;
     } else if (WebExport::running()) {
-        info = "Wi-Fi export is on";
+        info = "Phone link is on";
     }
     if (st.phase != Phase::DONE) lv_obj_set_style_text_font(tInfo, &font_ui_14, 0);
     lv_label_set_text(tInfo, info.c_str());

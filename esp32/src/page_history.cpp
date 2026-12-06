@@ -23,11 +23,11 @@ static void updateWifiCard() {
         return;
     }
     lv_obj_remove_flag(wifiCard, LV_OBJ_FLAG_HIDDEN);
-    label(wifiCard, LV_SYMBOL_WIFI "  Wi-Fi export is on", &font_ui_16, P.primary);
-    String t = "1. Join network " + WebExport::ssid() + "\n    password " + WebExport::password() + "\n2. Open " +
-               WebExport::url();
+    label(wifiCard, LV_SYMBOL_WIFI "  Phone link is on", &font_ui_16, P.primary);
+    String t = "Network " + WebExport::ssid() + ", password " + WebExport::password() + ". Open " + WebExport::url() +
+               " for the phone app and downloads.";
     wrapLabel(wifiCard, t.c_str(), &font_ui_16, P.onBg);
-    lv_obj_t *b = button(wifiCard, "Turn off Wi-Fi", P.surfaceVar, P.onBg, &font_ui_16, [] {
+    lv_obj_t *b = button(wifiCard, "Turn off phone link", P.surfaceVar, P.onBg, &font_ui_16, [] {
         WebExport::stop();
         lv_async_call([](void *) { updateWifiCard(); }, nullptr);
     });
@@ -50,9 +50,7 @@ void build(lv_obj_t *pg) {
         refresh();
     });
     lv_obj_t *wifi = button(hdr, LV_SYMBOL_WIFI, P.primary, P.onPrimary, &font_ui_20, [] {
-        if (WebExport::running()) return;
-        WebExport::start();
-        updateWifiCard();
+        PhoneLink::open();
     });
     lv_obj_set_size(wifi, 56, 42);
     lv_obj_t *csv = button(hdr, LV_SYMBOL_SD_CARD, P.surfaceVar, P.onBg, &font_ui_20, [] {
