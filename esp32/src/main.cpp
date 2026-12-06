@@ -13,7 +13,8 @@
 #include "webexport.h"
 
 static constexpr int SCREEN_W = 320, SCREEN_H = 480;
-static constexpr int BUF_LINES = 80;  // one larger buffer: the SPI flush blocks, so a second one would not help
+// Two draw buffers: LVGL renders into one while the other is sent to the panel by a task on the other core.
+static constexpr int BUF_LINES = 48;
 
 // The LCD and the microSD card share one SPI bus, so the display goes through the Arduino SPI class.
 static Arduino_DataBus *bus =
@@ -22,9 +23,31 @@ static Arduino_GFX *gfx = new Arduino_ST7796(bus, GFX_NOT_DEFINED /* reset via I
 
 static uint32_t tickCb() { return millis(); }
 
+// The flush runs on core 0 so drawing (core 1) and the SPI transfer overlap. The pixels are byte-swapped to the
+// panel's big-endian order and sent as one block: Arduino_GFX's draw16bitRGBBitmap sends one SPI transaction per
+// pixel, which was the main reason the screen felt slow. The SPI class locks the bus per transaction, so the
+// microSD card (same bus) stays safe; LVGL waits for the last flush before lv_timer_handler returns.
+struct FlushJob {
+    lv_display_t *disp;
+    lv_area_t area;
+    uint8_t *px;
+};
+static QueueHandle_t flushQueue;
+
+static void flushTask(void *) {
+    FlushJob j;
+    for (;;) {
+        if (xQueueReceive(flushQueue, &j, portMAX_DELAY) != pdTRUE) continue;
+        int32_t w = lv_area_get_width(&j.area), h = lv_area_get_height(&j.area);
+        lv_draw_sw_rgb565_swap(j.px, w * h);
+        gfx->draw16bitBeRGBBitmap(j.area.x1, j.area.y1, (uint16_t *)j.px, w, h);
+        lv_display_flush_ready(j.disp);
+    }
+}
+
 static void flushCb(lv_display_t *disp, const lv_area_t *area, uint8_t *px) {
-    gfx->draw16bitRGBBitmap(area->x1, area->y1, (uint16_t *)px, lv_area_get_width(area), lv_area_get_height(area));
-    lv_display_flush_ready(disp);
+    FlushJob j{disp, *area, px};
+    xQueueSend(flushQueue, &j, portMAX_DELAY);
 }
 
 static void touchCb(lv_indev_t *, lv_indev_data_t *data) {
@@ -57,10 +80,13 @@ void setup() {
     lv_tick_set_cb(tickCb);
     lv_display_t *disp = lv_display_create(SCREEN_W, SCREEN_H);
     size_t bufBytes = SCREEN_W * BUF_LINES * 2;
-    void *b1 = heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    void *b1 = heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    void *b2 = heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    flushQueue = xQueueCreate(1, sizeof(FlushJob));
+    xTaskCreatePinnedToCore(flushTask, "lcd", 3072, nullptr, 5, nullptr, 0);
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(disp, flushCb);
-    lv_display_set_buffers(disp, b1, nullptr, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(disp, b1, b2, bufBytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
 
     lv_indev_t *indev = lv_indev_create();
     lv_indev_set_type(indev, LV_INDEV_TYPE_POINTER);

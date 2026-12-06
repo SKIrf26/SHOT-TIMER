@@ -14,8 +14,11 @@
 
 #define LV_USE_OS LV_OS_NONE
 #define LV_USE_LOG 0
-#define LV_USE_ASSERT_NULL 1
-#define LV_USE_ASSERT_MALLOC 1
+#define LV_USE_ASSERT_NULL 0
+#define LV_USE_ASSERT_MALLOC 0
+/* Speed: cache style lookups and keep press transitions short. */
+#define LV_OBJ_STYLE_CACHE 1
+#define LV_THEME_DEFAULT_TRANSITION_TIME 40
 
 #define LV_FONT_MONTSERRAT_12 0
 #define LV_FONT_MONTSERRAT_14 1
