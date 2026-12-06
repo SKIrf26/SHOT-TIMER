@@ -1,0 +1,155 @@
+# Stage Timer for the Waveshare ESP32-Touch-LCD-3.5
+
+The Stage Timer shot timer as standalone firmware for the
+[Waveshare ESP32-Touch-LCD-3.5](https://docs.waveshare.com/ESP32-Touch-LCD-3.5)
+(ESP32, 3.5" 320x480 ST7796 touch screen, ES8311 audio codec with mic and speaker header,
+AXP2101 battery manager, PCF85063 clock, microSD).
+
+It works like the phone app: it uses the same shot detector, the same start beep and par beeps,
+and Review and History work the same way. Strings are saved to the microSD card in the same JSON format as the
+phone app.
+
+## What you need
+
+- The board, with a speaker plugged into the speaker header (MX1.25).
+- A microSD card (FAT32, 32 GB or smaller) to keep history. Without one, the timer still works but nothing is saved.
+- Optional: a 3.7 V LiPo on the battery header.
+
+**Screen speed:** the screen runs at 80 MHz, as in Waveshare's own factory firmware, for smoother scrolling. If the picture ever looks garbled, hold BOOT while you power on to start at the slower 40 MHz. Pixels go to the panel in whole blocks from a task on the second core, so drawing the next part of the screen overlaps with sending the last one.
+
+## Getting the firmware
+
+Every push to `main` that touches `esp32/` builds the firmware on GitHub.
+
+1. Open the repo's **Releases** and find the newest **Stage Timer ESP32 firmware build**.
+2. Download `StageTimer-ESP32-Touch-LCD-3.5.bin`.
+
+To build it yourself: install [PlatformIO](https://platformio.org/install/cli), then run `pio run` in this folder.
+The image is written to `.pio/build/full/StageTimer-full.bin`.
+
+## Flashing
+
+The `.bin` is one image for the whole flash. **Write it at offset 0x0.**
+
+From a browser (Chrome or Edge):
+
+1. Plug the board into USB-C and open <https://espressif.github.io/esptool-js/>.
+2. Click **Connect** and pick the board's serial port. If it doesn't connect, hold **BOOT**, tap **RESET**, release **BOOT**, and try again.
+3. The first time, click **Erase Flash**.
+4. Set the flash address to `0x0`, choose the `.bin`, and click **Program**.
+5. Tap **RESET** when it finishes.
+
+From a computer with Python: `pip install esptool`, then
+
+```
+esptool --chip esp32 --baud 921600 write_flash 0x0 StageTimer-ESP32-Touch-LCD-3.5.bin
+```
+
+## Using it
+
+The top bar has the **mode** button (tap it again to switch modes), **History**, **Settings** and the battery level.
+The **BOOT** button starts and stops in every mode.
+
+### Modes
+
+- **Shot timer.** Press **START**. After the delay the beep sounds, and every shot is listed with its time and
+  split. To end the string, **hold STOP**, or press BOOT. Tap **Review** to see every split, par results, remove
+  a false pickup, and add a name, points, penalties and notes.
+- **Shots fired counter.** It counts every shot it hears. A ring fills toward your goal and pulses on each shot.
+  The screen also shows shots in the last minute, session time, last split, a 5-minute activity chart and a
+  lifetime round count that survives power-off. **+1** and **-1** fix a miscount. **Hold Reset** starts a new session.
+- **USPSA stage** and **IPSC stage.** Time the stage like the shot timer. When the string ends, the scoring
+  page opens. Enter A, C, D, misses, no-shoots and procedurals. Points and hit factor use Comstock scoring for
+  the power factor you pick: A 5; C 4 or 3; D 2 or 1 (Major or Minor); minus 10 for each miss, no-shoot and
+  procedural. Set the division and the match name under Settings, Mode & match. History shows match totals
+  (stages, points, time, average hit factor).
+- **ISSF series (25 m pistol).** Pick the event under Settings, Mode & match:
+  - Rapid fire pistol: 5 shots in 8, 6 or 4 s, 12 series.
+  - 25 m pistol precision: 5 shots in 5 minutes, 6 series.
+  - 25 m pistol rapid (duel): 5 cycles of 7 s red and 3 s green, one shot each, 6 series.
+  - Standard pistol: 5 shots in 150, 20 or 10 s, 12 series.
+
+  **START SERIES** runs the LOAD countdown (adjustable, or off), then ATTENTION on a red screen for 7 s. The
+  screen then turns green with a beep, counts down the window, and ends it with a low beep. Shots outside a
+  green window are counted as late. Then type in the series score and press **Save & next**.
+- **Intro.** At power-on a short animation plays: a rifleman aims, fires and hits the target, then the title
+  comes up. It lasts under five seconds. Tap the screen or press BOOT to skip it, or switch it off in Settings,
+  Display, Intro animation. The phone app plays the same intro once each time you open it.
+- **Phone link.** Settings, Phone link. Two ways to connect the phone app (every setting, all 40 drill lessons with
+  pictures, recent strings, CSV and JSON downloads):
+  - **Join my phone's hotspot (best):** turn on the phone's personal hotspot, type its name and password on the timer
+    (or save them in the phone app), and tap Join. The timer shows a QR code for the app (also `stagetimer.local`).
+    The phone keeps its internet, so video links work.
+  - **The timer's own Wi-Fi:** scan the QR code to join (password `shottimer`); the app opens by itself on most phones,
+    or open http://192.168.4.1. The phone has no internet on this network, so the app explains how to watch videos.
+
+  Shots can't be timed while the link is on.
+- **Drill videos.** Each drill links to a YouTube search for that drill (in the phone app, and as a QR code on the
+  lesson's last card). No openly licensed (Creative Commons) shooting-drill video library exists that we could
+  bundle, and links to single videos break when they're removed, so searches are the reliable option.
+- **Practice drills.** 20 pistol and 20 rifle drills (Bill Drill, El Presidente, F.A.S.T., Dot Torture,
+  reloads, transitions, rifle position changes, rapid sitting and prone strings, dry fire and more). Tap a drill
+  for a lesson: an overview card (distance, target, rounds, start, par, goal), one card per step, and a coach's
+  tip. Swipe or use Prev / Next. **Run this drill** opens the timer with the drill's par and round count; the
+  result shows PASS or how far over par you were, and the string is saved under the drill's name. Goal times
+  are typical club benchmarks, not official standards.
+  Every card has a small picture of the step (drawn by `tools/drill_art.py`, about 110 KB compressed).
+
+### History and exports
+
+- The drop-down filters by mode. USPSA, IPSC and ISSF also show totals for each match.
+- **SD card button** writes these files to `/stagetimer` on the card:
+  - `history.csv`: every string, one row per shot. These are the same columns as the phone app.
+  - `uspsa.csv` and `ipsc.csv`: one row per stage, with date, match, stage, division, power factor, time, the
+    A, C, D, M, NS and Proc counts, points, hit factor, shot count, first shot and splits.
+  - `issf.csv`: one row per series, with event, series, time limit, shots, late shots, score and shot times.
+- The **Wi-Fi button** turns on the timer's own network (`StageTimer-XXXX`, password `shottimer`). Join it on
+  your phone and open `http://192.168.4.1` to download the same files, plus everything as JSON. The page also
+  sets the timer's clock. Turn Wi-Fi off again before shooting.
+
+**About match result files:** no USPSA, IPSC or ISSF file exists that a competitor submits from a shot timer.
+At USPSA and IPSC matches, range officers score every stage in PractiScore, and the match director uploads
+the results. PractiScore only reads timers from a few brands over Bluetooth, and their protocols aren't public.
+At ISSF matches, electronic targets or the scoring office record the scores. The exports above are for your own
+records and spreadsheets, so they use plain CSV with the fields those sports use.
+
+### Settings
+
+Settings is a short menu: **Mode & match**, **Start signal & par**, **Shot detection** (with the live meter and
+presets), **Stopping**, **Beep**, **Display**, and **Clock & about**. Each opens its own page.
+
+## Setting it up at the range
+
+1. Turn **Volume** up in Settings and press **Test beep**. It should be easy to hear through ear protection.
+2. Open **Settings, Shot detection** and pick a preset (**Rifle**, **Pistol** or **Dry fire**) as a starting point.
+3. Watch the meter while a few shots are fired. **Loudest** catches the peak.
+4. Set **Sensitivity threshold** comfortably below your shots and above wind and other bays. The line on the
+   meter is the threshold, and the bar turns red above it. **Detections** counts what would register as shots.
+5. If the meter sits at the top all the time, lower **Mic gain**. If quiet shots barely move it, raise the gain.
+6. Leave **Ignore quieter echoes** on. If echoes still get in, raise the threshold a little, or raise
+   **Echo / recoil reject**. If fast follow-up shots are missed, lower **Echo / recoil reject**.
+7. If a stray sound is recorded anyway, remove that shot in Review.
+
+The timer finds its own start beep in the mic to line up the clock. If it can't hear the beep (no speaker,
+or the volume is very low), the times are still recorded but may be off by a few hundredths, and Review says so.
+
+## Code layout
+
+| File | What it does |
+|---|---|
+| `src/audio.cpp` | I2S full duplex at 48 kHz, ES8311 setup, beeps, shot detector and beep finder (ported from `core/AudioEngine.kt` and `core/Detectors.kt`) |
+| `src/timer.cpp` | One string at a time: delay, beep, listen, stop (ported from `core/TimerController.kt`) |
+| `src/models.cpp` | Settings, strings, JSON and CSV (same fields and columns as `core/Models.kt`) |
+| `src/storage.cpp` | Settings in flash, strings on the SD card |
+| `src/ui.cpp` | Top bar, page switching, mode menu |
+| `src/page_*.cpp` | Screens: timer, counter, ISSF, drills, review and scoring, history, settings |
+| `src/font_ui_*.c` | Inter (SIL Open Font License, see `fonts/`) with the LVGL symbols, generated with lv_font_conv |
+| `tools/drill_art.py` | Draws the lesson pictures and writes `src/drill_art.cpp` |
+| `sim/` | PC preview: builds the real screens on a PC and saves screenshots (`sim/run.sh`) |
+| `src/drills.cpp` | The 40 practice drills, written as step-by-step lessons |
+| `src/ui_common.cpp` | Shared widgets: steppers, switches, overlays, keyboard, meter |
+| `src/webexport.cpp` | Wi-Fi hotspot, export page and clock sync |
+| `src/board.cpp` | IO expander, touch, battery gauge, clock |
+| `lib/es8311` | Espressif's ES8311 codec driver (Apache-2.0), as shipped in Waveshare's examples |
+
+The large digits use JetBrains Mono (SIL Open Font License), converted with `lv_font_conv`.

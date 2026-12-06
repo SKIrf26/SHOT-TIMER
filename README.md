@@ -15,6 +15,10 @@ A shot timer for Android phones and Wear OS watches, built for outdoor rifle sta
 - **Watch app** runs on its own (its own mic and speaker) and sends finished strings to the phone's history.
 - **Outdoor (light) theme** for bright sun.
 
+## ESP32 touch-screen version
+
+The `esp32/` folder holds the same shot timer as firmware for the Waveshare ESP32-Touch-LCD-3.5. To build it, flash it and set it up, see [esp32/README.md](esp32/README.md).
+
 ## Getting the install files (APKs)
 
 Every push to GitHub builds both apps automatically.
@@ -59,6 +63,7 @@ Updates install over the old version because every build is signed with the same
 - `core/` timing engine shared by both apps: audio capture, shot and beep detection, timer logic, storage
 - `app/` phone app (Jetpack Compose)
 - `wear/` watch app (Compose for Wear OS)
-- `.github/workflows/build.yml` automatic build
+- `esp32/` firmware for the Waveshare ESP32-Touch-LCD-3.5 (PlatformIO)
+- `.github/workflows/build.yml` automatic build (APKs), `.github/workflows/esp32.yml` (ESP32 firmware)
 
 Open the folder in Android Studio to change or build it locally.

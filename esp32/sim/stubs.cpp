@@ -1,0 +1,163 @@
+// Fake hardware and services for the host simulator.
+#include <sys/time.h>
+#include <time.h>
+#include <chrono>
+
+#include "audio.h"
+#include "board.h"
+#include "sim.h"
+#include "storage.h"
+#include "timer.h"
+#include "webexport.h"
+
+static auto t0 = std::chrono::steady_clock::now();
+uint32_t simClockOffset = 0;
+uint32_t millis() {
+    return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+               .count() + simClockOffset;
+}
+void delay(uint32_t) {}
+
+namespace Board {
+void begin() {}
+void setBacklight(int) {}
+void setSpeakerAmp(bool) {}
+bool readTouch(int16_t &, int16_t &) { return false; }
+Battery battery() { return {sim.battery, false, false}; }
+bool rtcValid() { return true; }
+void setClock(int64_t, int) {}
+void applyTimezone(int) {}
+int64_t nowMs() { return 1764900000000LL; }
+bool bootButtonPressed() { return false; }
+bool writeReg(uint8_t, uint8_t, uint8_t) { return true; }
+bool readRegs(uint8_t, uint8_t, uint8_t *, size_t) { return false; }
+}  // namespace Board
+
+namespace Audio {
+bool begin() { return true; }
+int64_t currentSample() { return 0; }
+void setDetector(float, int, bool) {}
+void resetDetector() {}
+void setMicGainDb(int) {}
+void setVolume(int) {}
+void setBeepTone(int, int) {}
+void scheduleBeep(int64_t, int, int, int) {}
+void cancelBeeps() {}
+void playTestBeep() {}
+int64_t loopLatencySamples() { return 0; }
+bool pollEvent(Event &) { return false; }
+bool codecOk() { return true; }
+}  // namespace Audio
+
+SimState sim;
+
+namespace Timer {
+static TimerSettings cur;
+static ShotString last;
+static std::function<void(const ShotString &)> finished;
+static std::function<void(const Audio::Event &)> sink;
+void begin() {}
+void updateSettings(const TimerSettings &s) { cur = s; }
+const TimerSettings &settings() { return cur; }
+void start() {
+    sim.timer.phase = Phase::RUNNING;
+    sim.timer.version++;
+}
+void stop() {
+    sim.timer.phase = Phase::DONE;
+    sim.timer.version++;
+}
+void reset() {}
+void startMonitoring() { sim.timer.monitoring = true; }
+void stopMonitoring() { sim.timer.monitoring = false; }
+void resetPeak() {}
+void testBeep() {}
+void tick() {}
+const TimerState &state() { return sim.timer; }
+const ShotString &lastString() { return last; }
+void onStringFinished(std::function<void(const ShotString &)> cb) { finished = cb; }
+void setStringCounter(uint32_t) {}
+void setEventSink(std::function<void(const Audio::Event &)> s) { sink = s; }
+}  // namespace Timer
+
+void simFinishString(const std::vector<double> &times, StartMode mode) {
+    TimerState &st = sim.timer;
+    st.shots.clear();
+    for (double t : times) st.shots.push_back({t, -8});
+    st.phase = Phase::DONE;
+    st.beepSynced = true;
+    st.shotsVersion++;
+    st.version++;
+    ShotString s;
+    s.id = newId();
+    s.createdAt = Board::nowMs();
+    s.mode = mode;
+    s.shots = st.shots;
+    s.parTimesSec = Timer::cur.parEnabled ? Timer::cur.parTimesSec : std::vector<float>{};
+    s.number = ++sim.counter;
+    Timer::last = s;
+    if (Timer::finished) Timer::finished(s);
+}
+
+void simShot(float db) {
+    if (Timer::sink) Timer::sink({Audio::EV_SHOT, 0, db, 0});
+}
+
+namespace Storage {
+static std::vector<ShotString> list;
+static uint32_t ver = 1;
+static TimerSettings settings;
+void begin() {}
+bool sdOk() { return true; }
+TimerSettings loadSettings() { return settings; }
+void saveSettings(const TimerSettings &s) { settings = s; }
+int tzOffsetMin() { return 300; }
+void setTzOffsetMin(int) {}
+const std::vector<ShotString> &strings() { return list; }
+const ShotString *get(const String &id) {
+    for (auto &s : list)
+        if (s.id == id) return &s;
+    return nullptr;
+}
+void save(const ShotString &s) {
+    for (auto &x : list)
+        if (x.id == s.id) {
+            x = s;
+            ver++;
+            return;
+        }
+    list.insert(list.begin(), s);
+    ver++;
+}
+void remove(const String &id) {
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const ShotString &s) { return s.id == id; }), list.end());
+    ver++;
+}
+uint32_t highestNumber() { return sim.counter; }
+uint32_t version() { return ver; }
+bool exportCsv() { return true; }
+String csv() { return ""; }
+String hotspotSsid() { return "Ski's iPhone"; }
+String hotspotPass() { return "secret12"; }
+void setHotspot(const String &, const String &) {}
+uint32_t lifetimeShots() { return 1234; }
+void setLifetimeShots(uint32_t) {}
+void writeAllJson(Print &) {}
+}  // namespace Storage
+
+namespace WebExport {
+static Link L = Link::OFF;
+void start() { sim.wifi = true; L = Link::AP; }
+void join(const String &, const String &) { sim.wifi = true; L = Link::JOINED; }
+void stop() { sim.wifi = false; L = Link::OFF; }
+bool running() { return sim.wifi; }
+Link link() { return L; }
+void loop() {}
+String ssid() { return L == Link::AP ? "StageTimer-3F2A" : "Ski's iPhone"; }
+String password() { return "shottimer"; }
+String url() { return L == Link::AP ? "http://192.168.4.1" : "http://172.20.10.4"; }
+uint32_t clockSyncCount() { return 0; }
+}  // namespace WebExport
+
+extern "C" char *itoa(int v, char *s, int radix) { return ltoa(v, s, radix); }
+extern "C" char *utoa(unsigned v, char *s, int radix) { return ultoa(v, s, radix); }
