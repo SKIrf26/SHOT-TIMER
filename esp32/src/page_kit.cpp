@@ -1,6 +1,7 @@
 // Range kit screens: Fix later, Supplies & batteries, Pack list, Scorecard and the gear profile picker.
 // Each is a full-screen overlay that redraws itself when the data changes (also from the phone app).
 #include "kit.h"
+#include "scan.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui_pages.h"
@@ -19,7 +20,7 @@ static void (*fillFn)() = nullptr;
 static lv_timer_t *poll = nullptr;
 static uint32_t shownVer = 0;
 
-static uint32_t dataVersion() { return Kit::version() + Safe::version(); }
+static uint32_t dataVersion() { return Kit::version() + Safe::version() + Scan::version(); }
 
 static void stopPoll() {
     if (poll) lv_timer_delete(poll);
@@ -1441,5 +1442,202 @@ void safeInventory() { SafeUI::openInventory(); }
 void safeKits() { SafeUI::openKits(); }
 void safeAmmo() { SafeUI::openAmmo(); }
 void safeMaintenance() { SafeUI::openMaint(); }
+
+// ------------------------------------------------------------------ shot scan
+
+namespace ScanUI {
+static uint32_t scanId = 0;
+static Scan::Detail det;
+static bool detOk = false;
+static void openList();
+
+static lv_obj_t *disc(lv_obj_t *parent, int cx, int cy, int d, lv_color_t fill, lv_opa_t fillOpa, lv_color_t border, int bw) {
+    lv_obj_t *o = plain(parent);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(o, d, d);
+    lv_obj_set_pos(o, cx - d / 2, cy - d / 2);
+    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(o, fill, 0);
+    lv_obj_set_style_bg_opa(o, fillOpa, 0);
+    lv_obj_set_style_border_color(o, border, 0);
+    lv_obj_set_style_border_width(o, bw, 0);
+    return o;
+}
+
+// The target drawn from the scan: rings, the black, and every hole to scale.
+static void diagram(lv_obj_t *parent, const Scan::Detail &d) {
+    const Scan::TargetType &t = *Scan::targetType(d.s.target);
+    const int S = 288;
+    float outer = t.ten + (t.rings - 1) * t.step;
+    // Zoomed to the shots: the whole target only when they are spread over it.
+    float far = 0;
+    for (auto &h : d.holes) far = std::max(far, hypotf(h.x, h.y));
+    float span = std::max(t.ten * 1.6f, std::min(outer * 1.02f, 2 * far + 4 * d.caliber));
+    if (2 * far + d.caliber > span) span = 2 * far + 2 * d.caliber;
+    float k = (S - 8) / span;  // px per mm
+    lv_obj_t *box = plain(parent);
+    lv_obj_set_size(box, S, S);
+    lv_obj_set_style_bg_color(box, lv_color_hex(0xF4F1E8), 0);
+    lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(box, 10, 0);
+    lv_obj_set_style_clip_corner(box, true, 0);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_align(box, LV_ALIGN_TOP_MID, 0);
+    int c = S / 2;
+    disc(box, c, c, (int)(t.black * k), lv_color_hex(0x151515), LV_OPA_COVER, lv_color_hex(0x151515), 0);
+    for (int r = 10 - t.rings + 1; r <= 10; r++) {
+        float dia = t.ten + (10 - r) * t.step;
+        bool inBlack = dia < t.black - 0.01f;
+        int px = std::max(2, (int)(dia * k));
+        disc(box, c, c, px, lv_color_black(), LV_OPA_TRANSP, inBlack ? lv_color_hex(0xDDDDDD) : lv_color_hex(0x333333), 1);
+    }
+    if (t.innerTen > 0) disc(box, c, c, std::max(2, (int)(t.innerTen * k)), lv_color_black(), LV_OPA_TRANSP, lv_color_hex(0xAAAAAA), 1);
+    int hd = std::max(7, (int)(d.caliber * k));
+    for (auto &h : d.holes) {
+        lv_color_t f = h.score >= 9 ? P.go : h.score >= 7 ? P.primary : P.error;
+        disc(box, c + (int)(h.x * k), c + (int)(h.y * k), hd, f, LV_OPA_80, h.close ? lv_color_hex(0xFFD400) : lv_color_white(),
+             h.close ? 3 : 1);
+    }
+}
+
+static String pct(int s, int m) { return m ? String(100.0f * s / m, 1) + "%" : String(""); }
+
+static void fillDetail() {
+    if (!detOk) {
+        wrapLabel(body, "This scan could not be read.", &font_ui_16, P.onBgDim);
+        return;
+    }
+    const Scan::Detail &d = det;
+    const Scan::TargetType &t = *Scan::targetType(d.s.target);
+    lv_obj_t *hc = card(body);
+    lv_obj_t *r = row(hc);
+    lv_obj_t *sc = label(r, (String(d.s.score) + " / " + d.s.max).c_str(), &font_ui_28, P.onBg);
+    lv_obj_set_flex_grow(sc, 1);
+    if (d.s.x) chip(r, (String(d.s.x) + " X").c_str(), P.go, lv_color_white());
+    String sub = String(d.s.shots) + " shots  \xC2\xB7  " + pct(d.s.score, d.s.max) + "  \xC2\xB7  group " + String(d.s.group, 1) + " mm";
+    wrapLabel(hc, sub.c_str(), &font_ui_14, P.onBgDim);
+    String when = dateShort(d.s.at);
+    wrapLabel(hc, ((when.length() ? when + "  \xC2\xB7  " : String("")) + t.name).c_str(), &font_ui_14, P.onBgDim);
+    diagram(body, d);
+    int close = 0;
+    for (auto &h : d.holes) close += h.close;
+    String mpi;
+    if (d.s.shots) {
+        auto side = [](float v, const char *neg, const char *pos) {
+            return fabsf(v) < 0.5f ? String("") : String(fabsf(v), 1) + " mm " + (v < 0 ? neg : pos);
+        };
+        String a = side(d.mpiX, "left", "right"), b = side(d.mpiY, "high", "low");
+        mpi = a.length() || b.length() ? "Group centre: " + a + (a.length() && b.length() ? ", " : "") + b : "Group centre: dead on";
+    }
+    if (mpi.length()) wrapLabel(body, mpi.c_str(), &font_ui_14, P.onBg);
+    if (close)
+        wrapLabel(body, (String(close) + (close == 1 ? " close call" : " close calls") + " (yellow ring): within a whisker of the next ring. Check them on the phone photo.").c_str(),
+                  &font_ui_14, P.onBgDim);
+    // Scores, highest first
+    std::vector<const Scan::Hole *> hs;
+    for (auto &h : d.holes) hs.push_back(&h);
+    std::sort(hs.begin(), hs.end(), [](const Scan::Hole *a, const Scan::Hole *b) { return a->score * 2 + a->inner > b->score * 2 + b->inner; });
+    lv_obj_t *wr = plain(body);
+    lv_obj_set_width(wr, LV_PCT(100));
+    lv_obj_set_height(wr, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(wr, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_row(wr, 6, 0);
+    lv_obj_set_style_pad_column(wr, 6, 0);
+    for (auto *h : hs) {
+        String v = h->inner && h->score == 10 ? String("X") : String(h->score);
+        chip(wr, v.c_str(), h->close ? lv_color_hex(0xFFD400) : P.surfaceVar, h->close ? lv_color_black() : P.onBg);
+    }
+    if (d.notes.length()) {
+        section(body, "Notes");
+        wrapLabel(body, d.notes.c_str(), &font_ui_16, P.onBg);
+    }
+    wrapLabel(body, d.s.photo ? "The photo is saved on the timer. Open it, edit notes and export a PDF in the phone app's Scan tab."
+                              : "No photo saved with this scan.",
+              &font_ui_12, P.onBgDim);
+    if (!Scan::onCard())
+        wide(body, LV_SYMBOL_SD_CARD "  Save hole list to SD card", P.surfaceVar, P.onBg, [] {
+            String n = "shot-scan-" + String(scanId) + ".csv";
+            toast(Storage::writeExport(n.c_str(), Scan::holesCsv(scanId)) ? ("Saved /stagetimer/" + n).c_str() : "No SD card.");
+        });
+    wide(body, LV_SYMBOL_TRASH "  Delete scan", P.surface, P.error, [] {
+        confirm("Delete this scan?", "The score, notes and photo are removed from the timer.", "Delete", [] {
+            Scan::remove(scanId);
+            lv_async_call([](void *) { closeOverlay(); }, nullptr);
+        });
+    });
+}
+
+static void openDetail(uint32_t id) {
+    scanId = id;
+    detOk = Scan::load(id, det);
+    openPage(detOk ? det.s.name.c_str() : "Scan", fillDetail, nullptr, openList);
+}
+
+static void fillList() {
+    const auto &L = Scan::list();
+    if (L.empty()) {
+        wrapLabel(body,
+                  "No targets yet. In the phone app, open the Scan tab, photograph a paper target and save it: the score, "
+                  "the holes and the photo are kept here.",
+                  &font_ui_16, P.onBgDim);
+        return;
+    }
+    // Trend: score % of the last 20 scans, oldest on the left.
+    int n = std::min<int>(20, L.size());
+    if (n >= 2) {
+        lv_obj_t *cc = card(body);
+        label(cc, "Score % over time", &font_ui_14, P.onBgDim);
+        lv_obj_t *ch = lv_chart_create(cc);
+        lv_obj_set_size(ch, LV_PCT(100), 110);
+        lv_chart_set_type(ch, LV_CHART_TYPE_LINE);
+        lv_chart_set_point_count(ch, n);
+        int lo = 100;
+        for (int i = 0; i < n; i++)
+            if (L[i].max) lo = std::min(lo, 100 * L[i].score / L[i].max);
+        lo = std::max(0, lo / 10 * 10 - 10);
+        lv_chart_set_range(ch, LV_CHART_AXIS_PRIMARY_Y, lo, 100);
+        lv_chart_set_div_line_count(ch, 3, 0);
+        lv_obj_set_style_bg_opa(ch, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(ch, 0, 0);
+        lv_obj_set_style_pad_all(ch, 4, 0);
+        lv_obj_set_style_line_color(ch, P.divider, LV_PART_MAIN);
+        lv_obj_set_style_size(ch, 6, 6, LV_PART_INDICATOR);
+        lv_chart_series_t *se = lv_chart_add_series(ch, P.primary, LV_CHART_AXIS_PRIMARY_Y);
+        for (int i = n - 1; i >= 0; i--) lv_chart_set_next_value(ch, se, L[i].max ? 100 * L[i].score / L[i].max : 0);
+        String r = "Latest " + pct(L[0].score, L[0].max);
+        int prev = 0, pn = 0;
+        for (int i = 1; i < n; i++)
+            if (L[i].max) prev += 1000 * L[i].score / L[i].max, pn++;
+        if (pn) r += "  \xC2\xB7  average before it " + String(prev / pn / 10.0f, 1) + "%";
+        label(cc, r.c_str(), &font_ui_12, P.onBgDim);
+    }
+    for (auto &s : L) {
+        uint32_t id = s.id;
+        lv_obj_t *c = tapCard(body, [id] { openDetail(id); });
+        lv_obj_set_style_pad_ver(c, 10, 0);
+        lv_obj_t *r = row(c);
+        lv_obj_t *t = label(r, s.name.c_str(), &font_ui_20, P.onBg);
+        lv_obj_set_flex_grow(t, 1);
+        lv_obj_set_width(t, 0);
+        lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+        label(r, (String(s.score) + "/" + s.max).c_str(), &font_ui_20, P.primary);
+        String sub = dateShort(s.at);
+        sub += (sub.length() ? "  \xC2\xB7  " : "") + String(s.shots) + " shots";
+        if (s.x) sub += "  \xC2\xB7  " + String(s.x) + " X";
+        sub += "  \xC2\xB7  " + String(s.group, 0) + " mm";
+        label(c, sub.c_str(), &font_ui_14, P.onBgDim);
+        label(c, Scan::targetType(s.target)->name, &font_ui_12, P.onBgDim);
+        noTaps(c);
+    }
+    wrapLabel(body, Scan::onCard() ? "Saved on the SD card in /stagetimer/scans." : "Saved in the timer's memory. Insert an SD card for more room.",
+              &font_ui_12, P.onBgDim);
+    wide(body, LV_SYMBOL_SD_CARD "  Export all as spreadsheet (CSV)", P.surfaceVar, P.onBg, [] {
+        toast(Storage::writeExport("shot-scan.csv", Scan::csv()) ? "Saved /stagetimer/shot-scan.csv" : "No SD card.");
+    });
+}
+static void openList() { openPage("Shot Scan", fillList); }
+}  // namespace ScanUI
+
+void shotScan() { ScanUI::openList(); }
 
 }  // namespace KitUI

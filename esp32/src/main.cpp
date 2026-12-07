@@ -9,6 +9,7 @@
 #include "board.h"
 #include "kit.h"
 #include "safe.h"
+#include "scan.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui.h"
@@ -77,6 +78,7 @@ void setup() {
     Timer::setStringCounter(Storage::highestNumber());
     Kit::begin();
     Safe::begin();
+    Scan::begin();
 
     Audio::begin();
 

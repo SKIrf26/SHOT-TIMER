@@ -74,6 +74,28 @@ doesn't need an SD card. The phone app's **Kit** tab shows and edits all of it.
   the posted hit factor, points and place, or mark it score pending. Export it as CSV to the SD card or from the
   phone app.
 
+### Shot Scan
+
+Score paper targets with your phone. In the phone app, open the **Scan** tab, pick the target (ISSF 10 m air
+pistol, 10 m air rifle, 25 / 50 m pistol, 50 m rifle, or a bullseye with 1 inch rings) and the bullet size, then
+photograph the target straight on.
+
+- The app finds the black, lines up the rings (it allows for a slightly tilted photo) and finds the holes. If
+  something is off, use **Centre** and **Black edge** to place the rings, tap to add a hole, drag one to move it,
+  or select it and use the arrows or **Remove**.
+- Holes are scored by the gauge rule: a hole touching a line gets the higher ring. **Close calls** (yellow) are
+  within a whisker of a line. **Next close call** zooms in on each one so you can check it.
+- The result shows the score, X / inner tens, group size and where the group centre sits.
+- Add a name and session notes, then **Save to the timer**. The score, every hole and the photo (cropped to the
+  target) are kept on the SD card in `/stagetimer/scans`, or in the timer's memory when there is no card.
+- **Over time** charts score % and group size for all saved targets (or one target type), with best, average and
+  last 5.
+- A saved scan exports a one-page **PDF** (photo with the scored holes, stats and notes) and a **CSV** of its
+  holes. **All scans (CSV)** exports one row per target.
+
+On the timer, **Shot Scan** on the home screen lists the saved targets with a trend chart. Open one for a
+to-scale drawing of the target and holes, the scores, close calls and notes.
+
 ### Gun safe
 
 The home screen's **GUN SAFE** section keeps track of what you own and what it needs. Everything is saved in the

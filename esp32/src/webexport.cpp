@@ -10,6 +10,7 @@
 #include "drill_art.h"
 #include "kit.h"
 #include "safe.h"
+#include "scan.h"
 #include <LittleFS.h>
 #include "drills.h"
 #include "storage.h"
@@ -207,6 +208,83 @@ static void handleSafeOp() {
         return;
     }
     handleSafe();
+}
+
+// Shot Scan: the phone scores the photo, the timer keeps the result and the picture.
+static void handleScans() {
+    JsonDocument d;
+    d["onCard"] = Scan::onCard();
+    int n;
+    const Scan::TargetType *tt = Scan::targetTypes(n);
+    JsonArray ta = d["types"].to<JsonArray>();
+    for (int i = 0; i < n; i++) {
+        JsonObject t = ta.add<JsonObject>();
+        t["key"] = tt[i].key;
+        t["name"] = tt[i].name;
+        t["ten"] = tt[i].ten;
+        t["step"] = tt[i].step;
+        t["rings"] = tt[i].rings;
+        t["black"] = tt[i].black;
+        t["inner"] = tt[i].innerTen;
+        t["cal"] = tt[i].caliber;
+    }
+    JsonArray a = d["scans"].to<JsonArray>();
+    for (auto &s : Scan::list()) {
+        JsonObject j = a.add<JsonObject>();
+        j["id"] = s.id;
+        j["at"] = s.at;
+        j["name"] = s.name;
+        j["target"] = s.target;
+        j["score"] = s.score;
+        j["max"] = s.max;
+        j["x"] = s.x;
+        j["shots"] = s.shots;
+        j["group"] = s.group;
+        j["photo"] = s.photo;
+    }
+    sendJson(d);
+}
+
+static bool jsonBody(JsonDocument &in) {
+    if (deserializeJson(in, server->arg("plain")) || !in.is<JsonObject>()) {
+        server->send(400, "text/plain", "bad json");
+        return false;
+    }
+    return true;
+}
+
+static void handleScanGet() {
+    String j = Scan::rawJson(server->arg("id").toInt());
+    if (!j.length()) return (void)server->send(404, "text/plain", "No such scan");
+    server->sendHeader("Cache-Control", "no-store");
+    server->send(200, "application/json", j);
+}
+
+static void handleScanSave() {
+    JsonDocument in;
+    if (!jsonBody(in)) return;
+    String err;
+    uint32_t id = Scan::save(in.as<JsonObjectConst>(), err);
+    if (!id) return (void)server->send(500, "text/plain", err);
+    server->send(200, "application/json", String("{\"id\":") + id + "}");
+}
+
+static bool photoOk = false;
+static void handlePhotoUpload() {
+    HTTPRaw &r = server->raw();
+    if (r.status == RAW_START) photoOk = Scan::photoBegin(server->arg("id").toInt());
+    else if (r.status == RAW_WRITE && photoOk) photoOk = Scan::photoWrite(r.buf, r.currentSize);
+    else if (r.status == RAW_END) photoOk = Scan::photoEnd(photoOk);
+    else if (r.status == RAW_ABORTED) photoOk = Scan::photoEnd(false);
+}
+
+static void handlePhotoGet() {
+    String p = Scan::photoPath(server->arg("id").toInt());
+    File f = Scan::fs().open(p, FILE_READ);
+    if (!f) return (void)server->send(404, "text/plain", "No photo");
+    server->sendHeader("Cache-Control", "max-age=86400");
+    server->streamFile(f, "image/jpeg");
+    f.close();
 }
 
 static void handleVoice() {
@@ -416,6 +494,31 @@ static void startServer() {
     });
     server->on("/api/kit", HTTP_GET, handleKit);
     server->on("/api/kit", HTTP_POST, handleKitOp);
+    server->on("/api/scans", HTTP_GET, handleScans);
+    server->on("/api/scan", HTTP_GET, handleScanGet);
+    server->on("/api/scan", HTTP_POST, handleScanSave);
+    server->on("/api/scan/notes", HTTP_POST, [] {
+        JsonDocument in;
+        if (!jsonBody(in)) return;
+        bool ok = Scan::setNotes(in["id"] | 0u, in["notes"] | "", in["name"] | "");
+        server->send(ok ? 200 : 404, "text/plain", ok ? "ok" : "No such scan");
+    });
+    server->on("/api/scan/del", HTTP_POST, [] {
+        JsonDocument in;
+        if (!jsonBody(in)) return;
+        bool ok = Scan::remove(in["id"] | 0u);
+        server->send(ok ? 200 : 404, "text/plain", ok ? "ok" : "No such scan");
+    });
+    server->on(
+        "/api/scan/photo", HTTP_POST,
+        [] { server->send(photoOk ? 200 : 500, "text/plain", photoOk ? "ok" : (Scan::onCard() ? "Could not save the photo" : "Not enough room in the timer's memory for the photo. Insert an SD card.")); },
+        handlePhotoUpload);
+    server->on("/scan/photo", HTTP_GET, handlePhotoGet);
+    server->on("/scans.csv", HTTP_GET, [] { sendCsv("shot-scan.csv", Scan::csv()); });
+    server->on("/scan.csv", HTTP_GET, [] {
+        uint32_t id = server->arg("id").toInt();
+        sendCsv(("shot-scan-" + String(id) + ".csv").c_str(), Scan::holesCsv(id));
+    });
     server->on("/api/safe", HTTP_GET, handleSafe);
     server->on("/api/safe", HTTP_POST, handleSafeOp);
     server->on("/safe.csv", HTTP_GET, [] {

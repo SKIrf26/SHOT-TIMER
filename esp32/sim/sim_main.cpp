@@ -480,6 +480,21 @@ int main(int argc, char **argv) {
         UI::closeOverlay();
         pump(200);
     }
+    if (want("scan")) {
+        resetTimer();
+        KitUI::shotScan();
+        pump(200);
+        shot("80_scan_list");
+        tapText("Tuesday 25 m");
+        pump(200);
+        shot("81_scan_detail");
+        scrollDown();
+        shot("82_scan_detail_scrolled");
+        UI::closeOverlay();
+        pump(200);
+        UI::closeOverlay();
+        pump(200);
+    }
     if (want("safe")) {
         resetTimer();
         KitUI::safeInventory();

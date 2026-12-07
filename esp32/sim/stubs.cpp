@@ -201,3 +201,67 @@ String lastCrash() { return ""; }
 bool play(uint32_t) { return false; }
 void stopPlaying() {}
 }  // namespace Kit
+
+#include "scan.h"
+#include <cmath>
+namespace Scan {
+static std::vector<Summary> L;
+static uint32_t ver = 1;
+static std::vector<Detail> D;
+static void sample() {
+    if (!L.empty()) return;
+    const char *names[] = {"Tuesday 25 m", "Club precision", "Practice 1", "Slow fire", "Morning card", "League night"};
+    int scores[] = {91, 88, 84, 86, 79, 82};
+    for (int i = 0; i < 6; i++) {
+        Detail d;
+        d.s.id = 6 - i;
+        d.s.at = Board::nowMs() - (int64_t)i * 4 * 86400000LL;
+        d.s.name = names[i];
+        d.s.target = "issf25p";
+        d.caliber = 5.6f;
+        float pts[][2] = {{3, -8}, {-12, 4}, {20, 18}, {-4, -30}, {9, 2}, {-26, 22}, {14, -14}, {0, 11}, {-7, -5}, {38, 31}};
+        for (auto &p : pts) {
+            Hole h;
+            h.x = 3 * p[0] * (1 + i * 0.12f);
+            h.y = 3 * p[1] * (1 + i * 0.12f);
+            float edge = hypotf(h.x, h.y) - 2.8f;
+            const TargetType &t = *targetType("issf25p");
+            for (int r = 10; r > 0; r--) {
+                float R = (t.ten + (10 - r) * t.step) / 2;
+                if (fabsf(edge - R) < 2.5f) h.close = true;
+                if (!h.score && edge <= R) h.score = r;
+            }
+            h.inner = edge <= 12.5f;
+            d.holes.push_back(h);
+            d.s.score += h.score;
+            d.s.x += h.inner;
+            d.mpiX += h.x / 10;
+            d.mpiY += h.y / 10;
+        }
+        d.s.score = scores[i];
+        d.s.max = 100;
+        d.s.shots = 10;
+        d.s.group = 80 + i * 9;
+        d.s.photo = true;
+        d.notes = i == 0 ? "Sight picture better after the break. Pulling low left on the last two." : "";
+        D.push_back(d);
+        L.push_back(d.s);
+    }
+}
+uint32_t version() { return ver; }
+bool onCard() { return true; }
+const std::vector<Summary> &list() { sample(); return L; }
+bool load(uint32_t id, Detail &d) {
+    sample();
+    for (auto &x : D)
+        if (x.s.id == id) return d = x, true;
+    return false;
+}
+bool remove(uint32_t id) {
+    L.erase(std::remove_if(L.begin(), L.end(), [id](const Summary &s) { return s.id == id; }), L.end());
+    ver++;
+    return true;
+}
+String csv() { return ""; }
+String holesCsv(uint32_t) { return ""; }
+}  // namespace Scan

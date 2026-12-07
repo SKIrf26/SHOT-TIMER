@@ -5,6 +5,7 @@
 #include "drills.h"
 #include "intro.h"
 #include "kit.h"
+#include "scan.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui_pages.h"
@@ -114,6 +115,7 @@ static const HomeItem HOME_ITEMS[] = {
     {BIG, LV_SYMBOL_LOOP, "Shots counted", "Every shot, with a goal and pace", [] { setMode(AppMode::COUNTER); },
      nullptr},
     {BIG, LV_SYMBOL_LIST, "Drills", "40 pistol and rifle lessons", [] { setMode(AppMode::DRILLS); }, nullptr},
+    {BIG, LV_SYMBOL_IMAGE, "Shot Scan", "Score paper targets", KitUI::shotScan, nullptr},
     {HEAD, nullptr, "RANGE KIT", nullptr, nullptr, nullptr},
     {MID, LV_SYMBOL_WARNING, "Fix later", "Gear problems", KitUI::issues, openIssues},
     {MID, LV_SYMBOL_EDIT, "Scorecard", "Posted results", KitUI::scorecard, nullptr},
@@ -152,7 +154,7 @@ static lv_obj_t *iconDisc(lv_obj_t *parent, const char *icon, int size, const lv
 }
 
 static void updateHomeKit() {
-    homeKitVer = Kit::version() + Safe::version();
+    homeKitVer = Kit::version() + Safe::version() + Scan::version();
     for (int i = 0; i < N_HOME; i++) {
         if (!homeBadges[i] || !HOME_ITEMS[i].badge) continue;
         int n = HOME_ITEMS[i].badge();
@@ -494,7 +496,7 @@ void tick() {
     }
     if (page == PAGE_HISTORY) HistoryPage::update();
     if (page == PAGE_SETTINGS) SettingsPage::update();
-    if (page == PAGE_HOME && Kit::version() + Safe::version() != homeKitVer) updateHomeKit();
+    if (page == PAGE_HOME && Kit::version() + Safe::version() + Scan::version() != homeKitVer) updateHomeKit();
     static bool wasBusy = false;
     bool b = busy();
     if (b != wasBusy) {

@@ -59,7 +59,7 @@ h2:after{content:"";flex:1;height:1px;background:var(--ln)}
 .row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--ln)}
 .row:last-child{border-bottom:0}
 .row label{flex:1;font-weight:600}.row label small{display:block;color:var(--dim);font-weight:400;font-size:12px}
-input,select{background:var(--p2);border:1px solid var(--ln);color:var(--tx);border-radius:10px;padding:10px;font:600 15px ui-monospace,Menlo,monospace;min-width:0}
+input,select,textarea{background:var(--p2);border:1px solid var(--ln);color:var(--tx);border-radius:10px;padding:10px;font:600 15px ui-monospace,Menlo,monospace;min-width:0}
 input[type=number]{width:96px;text-align:right}
 input[type=text]{width:100%}
 select{max-width:200px}
@@ -69,7 +69,7 @@ input[type=range]{width:150px;accent-color:var(--or);padding:0}
 .sw:checked{background:var(--or)}.sw:checked:before{left:25px}
 .val{font:700 14px ui-monospace,Menlo,monospace;color:var(--or2);width:58px;text-align:right}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(13,15,17,.96);border-top:1px solid var(--ln);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-nav button{flex:1;background:none;border:0;color:var(--dim);padding:8px 0;font:700 11px/1.2 system-ui;letter-spacing:.12em;text-transform:uppercase}
+nav button{flex:1;min-width:0;background:none;border:0;color:var(--dim);padding:8px 0;font:700 10px/1.2 system-ui;letter-spacing:.06em;text-transform:uppercase}
 nav button svg{display:block;margin:0 auto 4px;width:24px;height:24px}
 nav button.on{color:var(--or)}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--gn);color:#06140c;font-weight:800;padding:10px 18px;border-radius:24px;opacity:0;transition:.2s;z-index:20;letter-spacing:.05em}
@@ -144,7 +144,7 @@ td .s{color:var(--dim);font-size:11px}
 .big{font:700 22px/1 ui-monospace,Menlo,monospace}
 .q6{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}.q6 .btn{padding:9px 0;font-size:12px}
 .ckl{display:flex;align-items:center;gap:10px;padding:6px 0}
-#safebody .frm input:not(.chk),#safebody .frm select{width:100%;max-width:none}
+#safebody .frm input:not(.chk),#safebody .frm select,#scanbody .frm input,#scanbody .frm select,#scanbody textarea{width:100%;max-width:none}
 .frm{display:grid;gap:8px}.frm .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kseg button{letter-spacing:.02em;padding:10px 2px;font-size:11px;white-space:nowrap}
 td.n{white-space:nowrap}
@@ -177,6 +177,7 @@ td.n{white-space:nowrap}
 <section id="t-safe" class="hide">
 <div class="seg kseg" id="safeseg"><button data-v="maint" class="on">Service</button><button data-v="inv">Inventory</button><button data-v="kits">Kits</button><button data-v="ammo">Ammo</button><button data-v="xls">Export</button></div>
 <div id="safebody"><p class="note">Loading...</p></div></section>
+<section id="t-scan" class="hide"><div id="scanbody"><p class="note">Loading...</p></div></section>
 <section id="t-hist" class="hide">
 <h2>Export</h2><div class="grid2">
 <a class="btn g" href="/strings.csv">History CSV</a><a class="btn g" href="/strings.json">History JSON</a>
@@ -192,6 +193,7 @@ td.n{white-space:nowrap}
 <button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
 <button data-t="kit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 13h18"/></svg>Kit</button>
 <button data-t="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="17" rx="2"/><circle cx="12" cy="11.5" r="3.5"/><path d="M12 8v1M12 14v1M7 20v2M17 20v2"/></svg>Safe</button>
+<button data-t="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Scan</button>
 <button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>History</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -355,11 +357,162 @@ else if(sv=='xls'){h+=`<h2>Spreadsheets</h2><p class="note">CSV files open in Ex
  <p class="note">If a download does nothing, open this page in your normal browser (192.168.4.1) instead of the sign-in window. The timer can also save all five to its SD card from Inventory or Service.</p>`}
 $('#safebody').innerHTML=h}
 setInterval(()=>{if(!$('#t-safe').classList.contains('hide')&&!document.activeElement.matches('input,select'))sload()},8000);
+// ---- shot scan: score a photo of a paper target here, keep it on the timer
+let SC=null,scv='list',scf='',W=null,scSel=-1,scMode='hole';
+const SCT=k=>(SC&&SC.types.find(t=>t.key==k))||(SC&&SC.types[0]);
+function scload(){return fetch('/api/scans').then(r=>r.json()).then(k=>{SC=k;if(scv=='list')scdraw()}).catch(()=>{})}
+// ring radius in mm for score r; the gauge rule: a hole scores the ring its edge touches
+const ringR=(t,r)=>(t.ten+(10-r)*t.step)/2,closeMm=t=>Math.max(.25,t.step*.05);
+function scoreMm(t,cal,x,y){const e=Math.hypot(x,y)-cal/2;let s=0,c=false;for(let r=10;r>10-t.rings;r--){const R=ringR(t,r);if(Math.abs(e-R)<closeMm(t))c=true;if(!s&&e<=R)s=r}
+ const inn=t.inner>0&&e<=t.inner/2;if(t.inner>0&&Math.abs(e-t.inner/2)<closeMm(t))c=true;
+ let gap=1e9,line='';for(let r=10;r>10-t.rings;r--){const g=Math.abs(e-ringR(t,r));if(g<gap){gap=g;line=r}}if(t.inner>0&&Math.abs(e-t.inner/2)<gap){gap=Math.abs(e-t.inner/2);line='X'}
+ return {s,inn,c,gap,line,e}}
+// work state: W = {t,cal,cv(canvas),w,h,cx,cy,rx,ry,holes:[[px,py]],blob,name,notes,id,ro}
+const pxToMm=(p)=>[(p[0]-W.cx)/W.rx*W.t.black/2,(p[1]-W.cy)/W.ry*W.t.black/2];
+const mmToPx=(x,y)=>[W.cx+x/(W.t.black/2)*W.rx,W.cy+y/(W.t.black/2)*W.ry];
+const holePx=()=>W.cal/W.t.black*(W.rx+W.ry);
+function results(){const t=W.t,R=W.holes.map(p=>{const m=pxToMm(p);return {m,...scoreMm(t,W.cal,m[0],m[1])}});
+ let score=0,x=0,mx=0,my=0,g=0;R.forEach(r=>{score+=r.s;x+=r.inn?1:0;mx+=r.m[0];my+=r.m[1]});const n=R.length;if(n){mx/=n;my/=n}
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)g=Math.max(g,Math.hypot(R[i].m[0]-R[j].m[0],R[i].m[1]-R[j].m[1])+W.cal);
+ return {R,score,max:n*10,x,n,mx,my,g,close:R.filter(r=>r.c).length}}
+function gray(cv){const c=cv.getContext('2d'),d=c.getImageData(0,0,cv.width,cv.height).data,g=new Uint8Array(cv.width*cv.height);for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8;return g}
+function integral(w,h,f){const I=new Float64Array((w+1)*(h+1));for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++){s+=f(y*w+x);I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s}}return I}
+const boxSum=(I,w,x0,y0,x1,y1)=>I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0];
+function comps(m,w,h,minA){const lab=new Int32Array(w*h),out=[];let n=0;const st=[];
+ for(let i=0;i<w*h;i++){if(!m[i]||lab[i])continue;n++;let a=0,sx=0,sy=0,sxx=0,syy=0,sxy=0,x0=w,y0=h,x1=0,y1=0;st.push(i);lab[i]=n;
+  while(st.length){const p=st.pop(),x=p%w,y=(p-x)/w;a++;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+   for(const q of [p-1,p+1,p-w,p+w]){if(q<0||q>=w*h||lab[q]||!m[q])continue;if((q==p-1&&x==0)||(q==p+1&&x==w-1))continue;lab[q]=n;st.push(q)}}
+  if(a>=minA)out.push({a,cx:sx/a,cy:sy/a,vxx:sxx/a-(sx/a)**2,vyy:syy/a-(sy/a)**2,vxy:sxy/a-sx*sy/a/a,x0,y0,x1,y1})}return out}
+// The black aiming mark: the biggest roughly round dark blob. Its box gives the centre and the scale (and the tilt).
+function findBlack(){const s=Math.min(1,500/Math.max(W.w,W.h)),w=Math.round(W.w*s),h=Math.round(W.h*s),c=document.createElement('canvas');c.width=w;c.height=h;
+ c.getContext('2d').drawImage(W.cv,0,0,w,h);const g=gray(c),hist=new Array(256).fill(0);g.forEach(v=>hist[v]++);
+ let tot=g.length,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sb=0,wb=0,best=0,th=90;for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;const wf=tot-wb;if(!wf)break;sb+=i*hist[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)**2;if(v>best){best=v;th=i}}
+ const m=new Uint8Array(w*h);for(let i=0;i<g.length;i++)m[i]=g[i]<th?1:0;
+ let pick=null,ps=0;for(const b of comps(m,w,h,w*h*.004)){const bw=b.x1-b.x0+1,bh=b.y1-b.y0+1,sq=Math.min(bw,bh)/Math.max(bw,bh),fill=b.a/(bw*bh),edge=b.x0<=1||b.y0<=1||b.x1>=w-2||b.y1>=h-2;
+  const sc=b.a*sq*sq*(fill>.45?1:.2)*(edge?.1:1);if(sc>ps){ps=sc;pick=b}}
+ if(pick){W.cx=(pick.x0+pick.x1+1)/2/s;W.cy=(pick.y0+pick.y1+1)/2/s;W.rx=(pick.x1-pick.x0+1)/2/s;W.ry=(pick.y1-pick.y0+1)/2/s;return true}
+ W.cx=W.w/2;W.cy=W.h/2;W.rx=W.ry=Math.min(W.w,W.h)*.2;return false}
+// Holes: spots that stand out from their surroundings (light in the black, dark on the white), the size of a bullet.
+function findHoles(){const w=W.w,h=W.h,g=gray(W.cv),hp=holePx();if(hp<4)return toast('The holes are very small in this photo. Move closer if you can.',1),[];
+ const bl=(()=>{const a=[];for(let y=0;y<h;y+=3)for(let x=0;x<w;x+=3)if(Math.hypot((x-W.cx)/W.rx,(y-W.cy)/W.ry)<.9)a.push(g[y*w+x]);a.sort((p,q)=>p-q);return (a[a.length>>1]||40)+20})();
+ const I=integral(w,h,i=>g[i]),rad=Math.max(4,Math.round(hp*1.6)),outer=(W.t.ten+(W.t.rings-1)*W.t.step)/W.t.black*1.03,m=new Uint8Array(w*h),T=38;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const nx=(x-W.cx)/W.rx,ny=(y-W.cy)/W.ry,r=Math.hypot(nx,ny);if(r>outer||(r>.985&&r<1.015))continue;
+  const x0=Math.max(0,x-rad),y0=Math.max(0,y-rad),x1=Math.min(w,x+rad+1),y1=Math.min(h,y+rad+1),mean=boxSum(I,w,x0,y0,x1,y1)/((x1-x0)*(y1-y0)),v=g[y*w+x];
+  if(r<1?v-Math.min(mean,bl)>T:mean-v>T)m[y*w+x]=1}
+ // erode: thin ring lines and printed numbers go, holes stay
+ const k=Math.max(1,Math.round(hp*.18)),J=integral(w,h,i=>m[i]),e=new Uint8Array(w*h),full=(2*k+1)**2;
+ for(let y=k;y<h-k;y++)for(let x=k;x<w-k;x++)if(m[y*w+x]&&boxSum(J,w,x-k,y-k,x+k+1,y+k+1)==full)e[y*w+x]=1;
+ const ae=Math.PI*Math.max(1,hp/2-k)**2,out=[];
+ for(const b of comps(e,w,h,ae*.25)){const bw=b.x1-b.x0+1,bh=b.y1-b.y0+1;if(b.a>ae*10||Math.max(bw,bh)>hp*4)continue;if(b.a/(bw*bh)<.3)continue;
+  const n=Math.max(1,Math.min(4,Math.round(b.a/(ae*1.15))));if(n==1){out.push([b.cx,b.cy]);continue}
+  const th=.5*Math.atan2(2*b.vxy,b.vxx-b.vyy),L=Math.max(0,Math.sqrt(Math.max(b.vxx,b.vyy))*1.4);for(let i=0;i<n;i++){const f=n==1?0:(i/(n-1)-.5)*2*L;out.push([b.cx+Math.cos(th)*f,b.cy+Math.sin(th)*f])}}
+ return out}
+function scNew(f){const img=new Image();img.onload=()=>{const s=Math.min(1,1400/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
+ cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);const t=SCT($('#sct').value),cal=+$('#scc').value||t.cal;
+ W={t,cal,cv,w:cv.width,h:cv.height,holes:[],name:'',notes:'',id:0,ro:false};scSel=-1;scMode='hole';scv='edit';scdraw();$('#scmsg').textContent='Finding the target...';
+ setTimeout(()=>{const ok=findBlack();W.holes=findHoles();scdraw();toast(ok?`Found ${W.holes.length} holes. Check them, then save.`:'Could not find the black. Use Centre and Edge to place the rings.',!ok)},30)};img.src=URL.createObjectURL(f)}
+function drawTarget(ctx,scale,opt){const t=W.t,k=W.rx/(t.black/2),ky=W.ry/(t.black/2);ctx.save();ctx.scale(scale,scale);ctx.lineWidth=Math.max(1,1.5/scale);
+ const ring=(dmm,col,lw)=>{ctx.strokeStyle=col;ctx.lineWidth=lw/scale;ctx.beginPath();ctx.ellipse(W.cx,W.cy,dmm/2*k,dmm/2*ky,0,0,7);ctx.stroke()};
+ for(let r=10;r>10-t.rings;r--)ring(t.ten+(10-r)*t.step,'rgba(0,200,255,.55)',1);if(t.inner)ring(t.inner,'rgba(0,200,255,.55)',1);ring(t.black,'rgba(0,200,255,.9)',2);
+ ctx.strokeStyle='rgba(0,200,255,.9)';ctx.lineWidth=1.5/scale;ctx.beginPath();ctx.moveTo(W.cx-8/scale,W.cy);ctx.lineTo(W.cx+8/scale,W.cy);ctx.moveTo(W.cx,W.cy-8/scale);ctx.lineTo(W.cx,W.cy+8/scale);ctx.stroke();
+ const res=results(),hp=holePx();res.R.forEach((r,i)=>{const p=W.holes[i];ctx.lineWidth=(i==scSel?4:r.c?3:2)/scale;ctx.strokeStyle=i==scSel?'#fff':r.c?'#ffd400':r.s>=9?'#2fbf71':r.s>=7?'#ff8a3d':'#ff4d4d';
+  ctx.beginPath();ctx.arc(p[0],p[1],hp/2,0,7);ctx.stroke();if(opt&&opt.labels){ctx.fillStyle=ctx.strokeStyle;ctx.font=`bold ${Math.max(11,hp*.7)/scale*scale}px system-ui`;ctx.fillText(r.inn&&r.s==10?'X':r.s,p[0]+hp*.6,p[1]-hp*.6)}});
+ ctx.restore();return res}
+function paint(){const c=$('#scc2');if(!c)return;const vw=Math.min(c.parentNode.clientWidth,700),s=vw/W.w;c.width=Math.round(W.w*s*devicePixelRatio);c.height=Math.round(W.h*s*devicePixelRatio);c.style.width=vw+'px';
+ const x=c.getContext('2d'),S=s*devicePixelRatio;x.drawImage(W.cv,0,0,c.width,c.height);const res=drawTarget(x,S,{labels:true});
+ const L=$('#loupe');if(L){if(scSel>=0&&scSel<W.holes.length){L.style.display='block';const z=4,lw=L.width=L.height=200*devicePixelRatio,lx=L.getContext('2d'),p=W.holes[scSel],src=lw/z;
+  lx.save();lx.translate(lw/2,lw/2);lx.scale(z,z);lx.translate(-p[0],-p[1]);lx.drawImage(W.cv,0,0);lx.restore();lx.save();lx.translate(lw/2-p[0]*z,lw/2-p[1]*z);drawTarget(lx,z);lx.restore();
+  const r=res.R[scSel];$('#loupetx').innerHTML=`<b>Shot ${scSel+1}: ${r.inn&&r.s==10?'10 (X)':r.s}</b><div class="s">${r.gap.toFixed(1)} mm from the ${r.line=='X'?'inner ten':r.line+' ring'} line${r.c?' <b style="color:#ffd400">· close call</b>':''}</div>`}else L.style.display='none',$('#loupetx').innerHTML=''}
+ const rs=$('#scres');if(rs)rs.innerHTML=resHtml(res)}
+function resHtml(r){const side=(v,a,b)=>Math.abs(v)<.5?'':Math.abs(v).toFixed(1)+' mm '+(v<0?a:b),mp=[side(r.mx,'left','right'),side(r.my,'high','low')].filter(x=>x).join(', ')||'dead on';
+ return `<div class="st4"><div><b>${r.score}</b>OF ${r.max}</div><div><b>${r.x}</b>X</div><div><b>${r.n}</b>SHOTS</div><div style="${r.close?'border-color:#ffd400;color:#ffd400':''}"><b>${r.close}</b>CLOSE</div></div>
+ <p class="note">${r.max?(100*r.score/r.max).toFixed(1)+'% · ':''}group ${r.g.toFixed(1)} mm · group centre ${mp}</p>`}
+function hitHole(px,py){const hp=holePx();let b=-1,bd=1e9;W.holes.forEach((p,i)=>{const d=Math.hypot(p[0]-px,p[1]-py);if(d<Math.max(hp*.8,14)&&d<bd){bd=d;b=i}});return b}
+function wireCanvas(){const c=$('#scc2');if(!c)return;let drag=-1,moved=false,st=null;const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width*W.w,(e.clientY-r.top)/r.height*W.h]};
+ c.onpointerdown=e=>{const p=pos(e);st=p;moved=false;drag=W.ro||scMode!='hole'?-1:hitHole(p[0],p[1]);if(drag>=0){scSel=drag;c.setPointerCapture(e.pointerId);paint()}};
+ c.onpointermove=e=>{if(drag<0)return;const p=pos(e);if(Math.hypot(p[0]-st[0],p[1]-st[1])>3)moved=true;if(moved){W.holes[drag]=p;paint()}};
+ c.onpointerup=e=>{const p=pos(e);if(drag>=0){drag=-1;return}if(W.ro){scSel=hitHole(p[0],p[1]);paint();return}
+  if(scMode=='center'){W.cx=p[0];W.cy=p[1];scMode='hole';scbar()}else if(scMode=='edge'){const nx=(p[0]-W.cx)/W.rx,ny=(p[1]-W.cy)/W.ry,f=Math.hypot(nx,ny);if(f>.05){W.rx*=f;W.ry*=f}scMode='hole';scbar()}
+  else{const i=hitHole(p[0],p[1]);if(i>=0)scSel=i;else{W.holes.push(p);scSel=W.holes.length-1}}paint()}}
+function scbar(){const b=$('#scbar');if(!b)return;b.innerHTML=W.ro?'':[['hole','Holes'],['center','Centre'],['edge','Black edge']].map(([k,t])=>`<button class="${scMode==k?'on':''}" onclick="scMode='${k}';scbar()">${t}</button>`).join('');
+ $('#scmsg').textContent=W.ro?'Tap a hole to inspect it.':scMode=='center'?'Tap the exact centre of the target.':scMode=='edge'?'Tap the edge of the black.':'Tap to add a hole, tap one to inspect it, drag to move it.'}
+function nudge(dx,dy){if(scSel<0)return;const s=Math.max(.5,holePx()*.08);W.holes[scSel]=[W.holes[scSel][0]+dx*s,W.holes[scSel][1]+dy*s];paint()}
+function nextClose(){const r=results().R;for(let k=1;k<=r.length;k++){const i=(scSel+k)%r.length;if(r[i].c){scSel=i;paint();return}}toast('No close calls.')}
+async function scSave(){const r=results();if(!r.n)return toast('No holes to save.',1);const holes=W.holes.map(p=>{const m=pxToMm(p);return {x:+m[0].toFixed(2),y:+m[1].toFixed(2)}});
+ // keep just the target (and any stray holes) in the saved photo
+ const o=(W.t.ten+(W.t.rings-1)*W.t.step)/W.t.black*1.08,hp=holePx();let x0=W.cx-W.rx*o,x1=W.cx+W.rx*o,y0=W.cy-W.ry*o,y1=W.cy+W.ry*o;
+ W.holes.forEach(p=>{x0=Math.min(x0,p[0]-hp*2);x1=Math.max(x1,p[0]+hp*2);y0=Math.min(y0,p[1]-hp*2);y1=Math.max(y1,p[1]+hp*2)});
+ x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(W.w,Math.ceil(x1));y1=Math.min(W.h,Math.ceil(y1));
+ const cw=x1-x0,ch=y1-y0,crop=document.createElement('canvas');crop.width=cw;crop.height=ch;crop.getContext('2d').drawImage(W.cv,x0,y0,cw,ch,0,0,cw,ch);
+ const body={target:W.t.key,caliber:W.cal,name:v('scn'),notes:$('#scnt').value,at:Date.now(),holes,calib:{cx:(W.cx-x0)/cw,cy:(W.cy-y0)/ch,rx:W.rx/cw,ry:W.ry/ch}};
+ $('#scsv').disabled=true;$('#scsv').textContent='Saving...';
+ try{const rr=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!rr.ok)throw await rr.text();const {id}=await rr.json();
+  const blob=await new Promise(res=>crop.toBlob(res,'image/jpeg',.82));const pr=await fetch('/api/scan/photo?id='+id,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+  toast(pr.ok?'Saved on the timer.':'Score saved. '+(await pr.text()),!pr.ok);await scload();scOpen(id)}
+ catch(e){toast(typeof e=='string'?e:'Not saved. Is the timer still connected?',1);$('#scsv').disabled=false;$('#scsv').textContent='Save to the timer'}}
+async function scOpen(id){try{const j=await (await fetch('/api/scan?id='+id)).json(),t=SCT(j.target);const img=new Image();img.crossOrigin='anonymous';
+ const done=ok=>{const cv=document.createElement('canvas');if(ok){cv.width=img.width;cv.height=img.height;cv.getContext('2d').drawImage(img,0,0)}else{cv.width=cv.height=800;const x=cv.getContext('2d');x.fillStyle='#f4f1e8';x.fillRect(0,0,800,800)}
+  W={t,cal:j.caliber||t.cal,cv,w:cv.width,h:cv.height,holes:[],name:j.name,notes:j.notes||'',id,ro:true,at:j.at};
+  const c=j.calib;if(ok&&c){W.cx=c.cx*W.w;W.cy=c.cy*W.h;W.rx=c.rx*W.w;W.ry=c.ry*W.h}else{const outer=t.ten+(t.rings-1)*t.step;W.cx=W.cy=400;W.rx=W.ry=t.black/outer*380;
+   const x=cv.getContext('2d');x.fillStyle='#151515';x.beginPath();x.arc(400,400,W.rx,0,7);x.fill()}
+  W.holes=j.holes.map(h=>mmToPx(h.x,h.y));scSel=-1;scv='view';scdraw()};
+ img.onload=()=>done(true);img.onerror=()=>done(false);img.src='/scan/photo?id='+id}catch(e){toast('Could not open the scan.',1)}}
+function pdfStr(s){return '('+String(s).replace(/[^\x20-\x7e]/g,c=>c=='·'?'-':c=='×'?'x':'?').replace(/[\\()]/g,'\\$&')+')'}
+async function scPdf(){const res=results(),c=document.createElement('canvas'),s=Math.min(1,1600/Math.max(W.w,W.h));c.width=Math.round(W.w*s);c.height=Math.round(W.h*s);const x=c.getContext('2d');x.drawImage(W.cv,0,0,c.width,c.height);
+ const keep=scSel;scSel=-1;drawTarget(x,s,{labels:true});scSel=keep;const jpg=new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.85))).arrayBuffer());
+ const when=W.at?new Date(W.at).toLocaleString():new Date().toLocaleString(),side=(v,a,b)=>Math.abs(v)<.5?'':Math.abs(v).toFixed(1)+' mm '+(v<0?a:b);
+ const lines=[[16,'F2',W.name||'Shot Scan'],[10,'F1',when+'  -  '+W.t.name+'  -  '+W.cal+' mm'],[13,'F2',`Score ${res.score} / ${res.max}   (${res.max?(100*res.score/res.max).toFixed(1):0}%)   X ${res.x}   Shots ${res.n}`],
+  [10,'F1',`Group ${res.g.toFixed(1)} mm   Group centre ${[side(res.mx,'left','right'),side(res.my,'high','low')].filter(q=>q).join(', ')||'dead on'}   Close calls ${res.close}`]];
+ if(W.notes)W.notes.split('\n').forEach((l,i)=>{for(let k=0;k<l.length;k+=95)lines.push([10,'F1',(i||k?'':'Notes: ')+l.slice(k,k+95)])});
+ let cs='BT ',y=800;lines.forEach(([sz,f,t])=>{cs+=`/${f} ${sz} Tf 40 ${y} Td ${pdfStr(t)} Tj -40 ${-y} Td `;y-=sz+6});cs+='ET\n';
+ const shots=res.R.map((r,i)=>`${i+1}: ${r.inn&&r.s==10?'X':r.s}${r.c?'*':''}`);let ty=86;cs+='BT /F1 8 Tf ';for(let i=0;i<shots.length;i+=12){cs+=`40 ${ty} Td ${pdfStr(shots.slice(i,i+12).join('   ')+(i==0&&res.close?'   (* close call)':''))} Tj -40 ${-ty} Td `;ty-=11}cs+='ET\n';
+ const bw=515,bh=y-110,sc=Math.min(bw/c.width,bh/c.height),iw=c.width*sc,ih=c.height*sc;cs+=`q ${iw.toFixed(1)} 0 0 ${ih.toFixed(1)} ${(40+(bw-iw)/2).toFixed(1)} ${(y-6-ih).toFixed(1)} cm /Im1 Do Q\n`;
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;const add=b=>{if(typeof b=='string')b=enc.encode(b);parts.push(b);len+=b.length},obj=(n,s)=>{offs[n]=len;add(`${n} 0 obj\n`);s.forEach(add);add('\nendobj\n')};
+ add('%PDF-1.4\n');obj(1,['<</Type/Catalog/Pages 2 0 R>>']);obj(2,['<</Type/Pages/Kids[3 0 R]/Count 1>>']);
+ obj(3,['<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R/F2 5 0 R>>/XObject<</Im1 6 0 R>>>>/Contents 7 0 R>>']);
+ obj(4,['<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']);obj(5,['<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>']);
+ obj(6,[`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`,jpg,'\nendstream']);
+ obj(7,[`<</Length ${enc.encode(cs).length}>>\nstream\n`,cs,'endstream']);const xr=len;add('xref\n0 8\n0000000000 65535 f \n');for(let i=1;i<=7;i++)add(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+ add(`trailer\n<</Size 8/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type:'application/pdf'}));
+ a.download=(W.name||'shot-scan').replace(/[^\w\- ]/g,'')+'.pdf';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+function trend(L){if(L.length<2)return '';const P=L.slice(0,30).reverse(),w=340,h=120,pc=P.map(s=>s.max?100*s.score/s.max:0),gr=P.map(s=>s.group),lo=Math.max(0,Math.floor(Math.min(...pc)/10)*10-10),gm=Math.max(...gr)*1.15||1,
+ X=i=>10+i*(w-20)/(P.length-1),Y=v=>h-12-(v-lo)/(100-lo)*(h-24),Yg=v=>h-12-v/gm*(h-24);
+ return `<div class="card"><svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto">${[lo,(lo+100)/2,100].map(v=>`<line x1="10" x2="${w-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2b3036"/><text x="${w-10}" y="${Y(v)-3}" fill="#8b939c" font-size="9" text-anchor="end">${v}%</text>`).join('')}
+ <polyline fill="none" stroke="#8b939c" stroke-width="1.5" stroke-dasharray="4 3" points="${gr.map((v,i)=>X(i)+','+Yg(v)).join(' ')}"/><polyline fill="none" stroke="#ff6b1a" stroke-width="2.5" points="${pc.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>
+ ${pc.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="#ff6b1a"/>`).join('')}</svg>
+ <div class="note" style="margin:4px 0 0"><b style="color:var(--or)">&#9472;</b> score %  <b>&#9476;</b> group size (smaller is better)</div></div>`}
+function scdraw(){const B=$('#scanbody');if(!B)return;let h='';
+if(scv=='list'){if(!SC){B.innerHTML='<p class="note">Loading...</p>';return}
+ h+=`<div class="card frm"><div class="r2"><select id="sct">${SC.types.map(t=>`<option value="${t.key}"${t.key==(localStorage.scT||'')?' selected':''}>${esc(t.name)}</option>`).join('')}</select>
+ <input type="number" step="0.1" id="scc" placeholder="Bullet mm" value="${localStorage.scC||''}"></div>
+ <label class="btn w" style="margin:0">&#128247; Photograph a target<input type="file" accept="image/*" capture="environment" hidden onchange="localStorage.scT=$('#sct').value;localStorage.scC=$('#scc').value;if(this.files[0])scNew(this.files[0])"></label>
+ <label class="btn g w" style="margin:0">Choose a photo<input type="file" accept="image/*" hidden onchange="localStorage.scT=$('#sct').value;localStorage.scC=$('#scc').value;if(this.files[0])scNew(this.files[0])"></label>
+ <p class="note" style="margin:0">Shoot it straight on, the whole target in the frame, in even light. Bullet mm: 4.5 air, 5.6 .22, 9.0 9mm (empty uses the target's usual size).</p></div>`;
+ const types=[...new Set(SC.scans.map(s=>s.target))],L=SC.scans.filter(s=>!scf||s.target==scf);
+ if(SC.scans.length){h+=`<h2>Over time</h2>${types.length>1?`<div class="chips"><button class="${scf?'':'on'}" onclick="scf='';scdraw()">All</button>${types.map(k=>`<button class="${scf==k?'on':''}" onclick="scf='${k}';scdraw()">${esc(SCT(k).name)}</button>`).join('')}</div>`:''}${trend(L)}`;
+  if(L.length){const pc=L.map(s=>s.max?100*s.score/s.max:0),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;h+=`<p class="note">${L.length} targets · best ${Math.max(...pc).toFixed(1)}% · average ${avg(pc).toFixed(1)}%${L.length>5?' · last 5 '+avg(pc.slice(0,5)).toFixed(1)+'%':''} · tightest group ${Math.min(...L.map(s=>s.group)).toFixed(1)} mm</p>`}
+  h+=L.map(s=>`<div class="ki" onclick="scOpen(${s.id})" style="cursor:pointer"><div class="t">${esc(s.name)}<span class="tg o">${s.score}/${s.max}</span></div><div class="s">${[dshort(s.at),SCT(s.target).name,s.shots+' shots',s.x?s.x+' X':'',s.group.toFixed(1)+' mm',s.photo?'':'no photo'].filter(x=>x).map(esc).join(' · ')}</div></div>`).join('');
+  h+=`<h2>Export</h2><a class="btn g w" href="/scans.csv">All scans (CSV)</a><p class="note">Saved on the timer ${SC.onCard?'SD card (/stagetimer/scans)':'memory (insert an SD card for more room)'}. Open a scan for its PDF and hole list.</p>`}
+ else h+='<p class="note">No targets yet. Scores, holes and photos you save here are kept on the timer.</p>'}
+else{const ro=W.ro;h+=`<div class="b" style="display:flex;gap:8px;margin-bottom:8px"><button class="btn g" onclick="scv='list';W=null;scdraw()">&#8249; Back</button>${ro?`<button class="btn g" onclick="scPdf()">PDF</button><a class="btn g" href="/scan.csv?id=${W.id}">CSV</a>`:''}</div>
+ ${ro?`<p class="note" style="margin-top:0">${esc(dshort(W.at))} · ${esc(W.t.name)} · ${W.cal} mm</p>`:''}${ro?'':'<div class="seg" id="scbar"></div>'}<p class="note" id="scmsg"></p>
+ <div style="position:relative"><canvas id="scc2" style="border-radius:12px;touch-action:none;display:block;margin:0 auto"></canvas></div>
+ <div class="card" style="display:flex;gap:12px;align-items:center"><canvas id="loupe" style="width:120px;height:120px;border-radius:8px;display:none;flex:none"></canvas><div style="flex:1"><div id="loupetx" class="note" style="margin:0">Tap a hole to zoom in on it.</div>
+ ${ro?'':`<div class="b" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ib" onclick="nudge(-1,0)">&#8592;</button><button class="ib" onclick="nudge(0,-1)">&#8593;</button><button class="ib" onclick="nudge(0,1)">&#8595;</button><button class="ib" onclick="nudge(1,0)">&#8594;</button>
+ <button class="btn g" style="margin:0" onclick="if(scSel>=0){W.holes.splice(scSel,1);scSel=-1;paint()}">Remove</button></div>`}<button class="btn g" style="margin-top:6px" onclick="nextClose()">Next close call</button></div></div>
+ <div id="scres"></div>`;
+ h+=ro?`<div class="card frm"><input type="text" id="scn" value="${esc(W.name)}" placeholder="Name"><textarea id="scnt" rows="3" placeholder="Session notes">${esc(W.notes)}</textarea>
+ <button class="btn w" onclick="fetch('/api/scan/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:W.id,name:v('scn'),notes:$('#scnt').value})}).then(r=>{toast(r.ok?'Saved.':'Not saved',!r.ok);W.name=v('scn');W.notes=$('#scnt').value;scload()})">Save notes</button>
+ <button class="btn g w" onclick="if(confirm('Delete this scan and its photo from the timer?'))fetch('/api/scan/del',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:W.id})}).then(()=>{scv='list';W=null;scload()})">Delete scan</button></div>`
+ :`<div class="card frm"><input type="text" id="scn" placeholder="Name, e.g. Tuesday 25 m" value="${esc(W.name)}" oninput="W.name=this.value"><textarea id="scnt" rows="3" placeholder="Session notes: conditions, ammo, what to work on" oninput="W.notes=this.value">${esc(W.notes)}</textarea>
+ <button class="btn w" id="scsv" onclick="scSave()">Save to the timer</button><p class="note" style="margin:0">Holes are scored by the gauge rule: a hole that touches a line gets the higher ring. Close calls (yellow) are within ${closeMm(W.t).toFixed(1)} mm of a line, so check them in the zoom.</p></div>`}
+B.innerHTML=h;if(W&&scv!='list'){scbar();wireCanvas();paint()}}
+addEventListener('resize',()=>{if(W&&scv!='list')paint()});
 let LINK='ap',CRASH='';
 function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';CRASH=i.crash||'';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver;intro(i.intro)}).catch(()=>{})}
 info();setInterval(info,15000);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
-['drills','set','kit','safe','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='hist')hist();if(b.dataset.t=='kit')kload();if(b.dataset.t=='safe')sload();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});
+['drills','set','kit','safe','scan','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='scan'){if(scv=='list')scload();else scdraw()}if(b.dataset.t=='hist')hist();if(b.dataset.t=='kit')kload();if(b.dataset.t=='safe')sload();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});
 // ---- drills
 let D=[],kind='pistol',cur=null,ci=0;
 fetch('/api/drills').then(r=>r.json()).then(d=>{D=d;list()});

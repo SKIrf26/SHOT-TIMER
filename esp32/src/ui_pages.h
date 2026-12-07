@@ -83,4 +83,5 @@ void safeInventory();    // gun safe: firearms, accessories, gear
 void safeKits();         // firearm + accessories + ammo kits, and which one counts rounds
 void safeAmmo();         // ammo stock
 void safeMaintenance();  // maintenance dashboard
+void shotScan();         // scored paper targets from the phone app
 }  // namespace KitUI
