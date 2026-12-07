@@ -171,6 +171,10 @@ void loop() {}
 String read(const String &) { return ""; }
 bool write(const String &, const String &) { return true; }
 bool remove(const String &) { return true; }
+void bootDone() {}
+bool voiceCheck(const String &) { return true; }
+void removeOrphans(const std::function<bool(uint32_t)> &) {}
+bool format() { return true; }
 }  // namespace KitFs
 namespace Kit {
 bool recording() { return false; }
@@ -178,6 +182,9 @@ bool startRecording(uint32_t) { return false; }
 void stopRecording() {}
 uint32_t recordingMs() { return 0; }
 bool playing() { return false; }
+bool savingVoice() { return false; }
+void forgetVoice(uint32_t) {}
+String lastCrash() { return ""; }
 bool play(uint32_t) { return false; }
 void stopPlaying() {}
 }  // namespace Kit

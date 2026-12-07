@@ -10,6 +10,10 @@ using namespace UI;
 
 // ------------------------------------------------------------------ shared plumbing
 
+namespace Flag {
+extern lv_obj_t *recBtn;
+}
+
 static lv_obj_t *body = nullptr;
 static void (*fillFn)() = nullptr;
 static lv_timer_t *poll = nullptr;
@@ -42,7 +46,18 @@ static lv_obj_t *openPage(const char *title, void (*fill)(), lv_obj_t **header =
     refill();
     poll = lv_timer_create(
         [](lv_timer_t *) {
-            if (Kit::version() != shownVer) refill();
+            static int lastState = 0;
+            int st = Kit::recording() ? 1 : Kit::savingVoice() ? 2 : Kit::playing() ? 3 : 0;
+            if (Kit::version() != shownVer || (st != lastState && st != 3 && lastState != 3)) {
+                lastState = st;
+                refill();
+                return;
+            }
+            lastState = st;
+            if (Flag::recBtn && Kit::recording()) {
+                String t = String(LV_SYMBOL_STOP "  Stop recording  ") + (Kit::recordingMs() / 1000) + " / 20 s";
+                lv_label_set_text(buttonLabel(Flag::recBtn), t.c_str());
+            }
         },
         400, nullptr);
     return body;
@@ -170,6 +185,7 @@ void pickProfile(std::function<void()> after) {
 namespace Flag {
 static int number = 0;
 static uint32_t lastId = 0;
+lv_obj_t *recBtn = nullptr;
 static String note;
 static const char *ITEMS[] = {"Mag", "Optic", "Light", "Holster", "Firearm", "Ammo", "Battery", "Other"};
 
@@ -177,6 +193,7 @@ static void fill();
 static void openFlag() { openPage("Fix this later", fill); }
 
 static void fill() {
+    recBtn = nullptr;
     String sid;
     String stage = Kit::currentStage(&sid);
     String ctx = (stage.length() ? stage : String("No recent string")) + "  " "\xC2\xB7" "  " +
@@ -201,10 +218,12 @@ static void fill() {
             wrapLabel(k, "Add a voice note or a few words if you like. It's saved already.", &font_ui_14, P.onBgDim);
             uint32_t id = lastId;
             if (Kit::recording()) {
-                wide(k, LV_SYMBOL_STOP "  Stop recording", P.stop, lv_color_white(), [] {
+                recBtn = wide(k, LV_SYMBOL_STOP "  Stop recording", P.stop, lv_color_white(), [] {
                     Kit::stopRecording();
                     later();
                 });
+            } else if (Kit::savingVoice()) {
+                wrapLabel(k, "Saving the voice note...", &font_ui_16, P.onBgDim);
             } else {
                 wide(k, is->voice ? LV_SYMBOL_AUDIO "  Record again" : LV_SYMBOL_AUDIO "  Record a voice note",
                      P.surfaceVar, P.onBg, [id] {

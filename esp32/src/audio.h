@@ -50,10 +50,10 @@ int64_t loopLatencySamples();
 
 bool pollEvent(Event &e);
 
-// Voice notes: 16 kHz mono 16-bit. Recording copies the mic (with some gain) into a buffer that
+// Voice notes: 8 kHz mono 16-bit. Recording copies the mic (with some gain) into a buffer that
 // readRecording() drains; shot detection is paused meanwhile. Playback mixes writePlayback() data into the
 // speaker output. Both stop when the buffers are empty / when told to.
-constexpr int VOICE_RATE = 16000;
+constexpr int VOICE_RATE = 8000;
 bool startRecording();
 void stopRecording();
 size_t readRecording(int16_t *dst, size_t maxSamples);

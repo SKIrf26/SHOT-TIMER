@@ -2,6 +2,12 @@
 #include "kit_fs.h"
 
 #include <LittleFS.h>
+#include <Preferences.h>
+#include <esp_core_dump.h>
+#include <esp_system.h>
+#include <algorithm>
+#include <functional>
+#include <vector>
 
 #include "audio.h"
 #include "kit.h"
@@ -10,10 +16,55 @@
 namespace KitFs {
 
 static bool ok = false;
+static String crash;
+
+// Why the timer last restarted, with the crash backtrace when there is one (also printed on the serial port and
+// kept in /crash.txt for the phone app).
+static void readCrash() {
+    const char *why = nullptr;
+    switch (esp_reset_reason()) {
+        case ESP_RST_PANIC: why = "a crash"; break;
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT: why = "a watchdog timeout"; break;
+        case ESP_RST_BROWNOUT: why = "a power dip (brownout)"; break;
+        default: break;
+    }
+    if (!why) return;
+    crash = String("Restarted after ") + why+ ".";
+    esp_core_dump_summary_t *s = (esp_core_dump_summary_t *)calloc(1, sizeof(esp_core_dump_summary_t));
+    if (s && esp_core_dump_image_check() == ESP_OK && esp_core_dump_get_summary(s) == ESP_OK) {
+        crash += String(" Task ") + s->exc_task + ", PC 0x" + String(s->exc_pc, HEX) + ", backtrace";
+        for (uint32_t i = 0; i < s->exc_bt_info.depth && i < 16; i++) crash += " 0x" + String(s->exc_bt_info.bt[i], HEX);
+        esp_core_dump_image_erase();
+    }
+    free(s);
+    Serial.println(crash);
+}
 
 bool begin() {
+    readCrash();
+    // Start-up guard: count starts that haven't finished loading. Two in a row means the storage itself is the
+    // problem, so erase it rather than fail forever.
+    Preferences p;
+    p.begin("kitfs");
+    int tries = p.getInt("boot", 0);
+    p.putInt("boot", tries + 1);
+    p.end();
     ok = LittleFS.begin(true, "/kit", 10, "spiffs");  // formats on first use
+    if (ok && tries >= 2) {
+        LittleFS.format();
+        crash += " The range kit storage kept failing and was reset.";
+    }
+    if (ok && crash.length()) write("/crash.txt", crash);
     return ok;
+}
+
+void bootDone() {
+    Preferences p;
+    p.begin("kitfs");
+    p.putInt("boot", 0);
+    p.end();
 }
 
 String read(const String &path) {
@@ -40,52 +91,131 @@ bool write(const String &path, const String &data) {
 bool remove(const String &path) { return ok && LittleFS.exists(path) && LittleFS.remove(path); }
 
 // ------------------------------------------------------------------ voice notes
+//
+// The mic is recorded into RAM and only written to flash after it stops, a few KB per loop pass. Writing to flash
+// while recording (version 1.4.0) kept the flash busy non-stop, which starves the other CPU core until the task
+// watchdog restarts the timer. Playback likewise reads the whole note into RAM first.
 
 static constexpr uint32_t MAX_REC_MS = 20000;
-static File recFile, playFile;
-static uint32_t recId = 0, recStart = 0, recBytes = 0;
-static bool playActive = false;
+static constexpr size_t MAX_SAMPLES = Audio::VOICE_RATE * MAX_REC_MS / 1000;  // 160000 = 320 KB
+static constexpr size_t SAVE_CHUNK = 4096;                                      // bytes per loop pass
+static int16_t *pcm = nullptr;  // shared RAM buffer (PSRAM)
+static size_t pcmN = 0, pcmPos = 0;
+enum class VoiceState : uint8_t { IDLE, RECORDING, SAVING, PLAYING };
+static VoiceState vs = VoiceState::IDLE;
+static uint32_t voiceId = 0, recStart = 0;
+static File saveFile;
 
-static void wavHeader(File &f, uint32_t dataBytes) {
-    const uint32_t rate = Audio::VOICE_RATE, byteRate = rate * 2;
-    uint8_t h[44] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0};
+static bool ensurePcm() {
+    if (!pcm) pcm = (int16_t *)heap_caps_malloc(MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return pcm != nullptr;
+}
+
+static void wavHeader(uint8_t *h, uint32_t dataBytes) {
+    const uint32_t rate = Audio::VOICE_RATE;
+    static const uint8_t base[44] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0,
+                                     1,   0,   1,   0,   0, 0, 0, 0, 0,   0,   0,   0,   2,   0,   16,  0,   'd', 'a', 't', 'a'};
+    memcpy(h, base, 44);
     auto put32 = [&](int at, uint32_t v) {
         for (int i = 0; i < 4; i++) h[at + i] = (v >> (8 * i)) & 0xFF;
     };
     put32(4, 36 + dataBytes);
     put32(24, rate);
-    put32(28, byteRate);
-    h[32] = 2;
-    h[34] = 16;
-    memcpy(h + 36, "data", 4);
+    put32(28, rate * 2);
     put32(40, dataBytes);
-    f.seek(0);
-    f.write(h, 44);
 }
 
-static void drainRecording() {
-    int16_t buf[512];
-    size_t n;
-    while ((n = Audio::readRecording(buf, 512)) > 0) {
-        recFile.write((uint8_t *)buf, n * 2);
-        recBytes += n * 2;
+static void drainMic() {
+    while (pcmN < MAX_SAMPLES) {
+        size_t n = Audio::readRecording(pcm + pcmN, std::min((size_t)512, MAX_SAMPLES - pcmN));
+        if (!n) break;
+        pcmN += n;
     }
+}
+
+static void finishSave(bool ok) {
+    if (saveFile) saveFile.close();
+    if (!ok) LittleFS.remove(Kit::voicePath(voiceId));
+    Kit::setIssueVoice(voiceId, ok);
+    vs = VoiceState::IDLE;
 }
 
 void loop() {
-    if (recFile) {
-        drainRecording();
-        if (millis() - recStart > MAX_REC_MS) Kit::stopRecording();
-    }
-    if (playActive) {
-        int16_t buf[512];
-        while (playFile && playFile.available() && Audio::playbackSpace() >= 512) {
-            int n = playFile.read((uint8_t *)buf, sizeof buf) / 2;
-            if (n <= 0) break;
-            Audio::writePlayback(buf, n);
+    switch (vs) {
+        case VoiceState::RECORDING:
+            drainMic();
+            if (millis() - recStart > MAX_REC_MS || pcmN >= MAX_SAMPLES) Kit::stopRecording();
+            break;
+        case VoiceState::SAVING: {
+            size_t total = pcmN * 2, left = total - pcmPos;
+            size_t n = std::min(left, SAVE_CHUNK);
+            if (n && saveFile.write((uint8_t *)pcm + pcmPos, n) != n) return finishSave(false);
+            pcmPos += n;
+            if (pcmPos >= total) finishSave(true);
+            break;
         }
-        if ((!playFile || !playFile.available()) && Audio::playbackQueued() == 0) Kit::stopPlaying();
+        case VoiceState::PLAYING:
+            while (pcmPos < pcmN && Audio::playbackSpace() >= 256) pcmPos += Audio::writePlayback(pcm + pcmPos, std::min((size_t)256, pcmN - pcmPos));
+            if (pcmPos >= pcmN && Audio::playbackQueued() == 0) Kit::stopPlaying();
+            break;
+        default: break;
     }
+}
+
+// A note is good if it has a WAV header that matches its size. A note cut short by a restart (1.4.0 wrote the
+// header last) is repaired from the file size when the data looks complete enough to keep.
+bool voiceCheck(const String &path) {
+    if (!ok || !LittleFS.exists(path)) return false;
+    File f = LittleFS.open(path, FILE_READ);
+    if (!f) return false;
+    size_t size = f.size();
+    uint8_t h[44] = {0};
+    bool hdr = f.read(h, 44) == 44 && !memcmp(h, "RIFF", 4) && !memcmp(h + 36, "data", 4);
+    f.close();
+    uint32_t data = hdr ? (h[40] | h[41] << 8 | h[42] << 16 | (uint32_t)h[43] << 24) : 0;
+    uint32_t rate = hdr ? (h[24] | h[25] << 8 | h[26] << 16 | (uint32_t)h[27] << 24) : 0;
+    if (size < 44 + 2000 || size > 44 + 2 * 16000 * 25) {  // under ~0.1 s or bigger than any note we make
+        LittleFS.remove(path);
+        return false;
+    }
+    if (hdr && data && data <= size - 44 && (rate == 8000 || rate == 16000)) return true;
+    // Repair: 1.4.0 recorded 16 kHz and wrote zeros where the header goes until it stopped.
+    File w = LittleFS.open(path, "r+");
+    if (!w) return false;
+    uint8_t nh[44];
+    wavHeader(nh, (size - 44) & ~1u);
+    if (!hdr) {
+        nh[24] = 16000 & 0xFF, nh[25] = 16000 >> 8, nh[26] = 0, nh[27] = 0;
+        uint32_t br = 32000;
+        for (int i = 0; i < 4; i++) nh[28 + i] = (br >> (8 * i)) & 0xFF;
+    }
+    w.seek(0);
+    bool good = w.write(nh, 44) == 44;
+    w.close();
+    return good;
+}
+
+void removeOrphans(const std::function<bool(uint32_t)> &keep) {
+    if (!ok) return;
+    std::vector<String> gone;
+    File root = LittleFS.open("/");
+    if (!root) return;
+    for (File f = root.openNextFile(); f; f = root.openNextFile()) {
+        String n = f.name();
+        if (n.startsWith("/")) n = n.substring(1);
+        bool voice = n.startsWith("v") && n.endsWith(".wav");
+        if ((voice && !keep(n.substring(1).toInt())) || n.endsWith(".tmp")) gone.push_back("/" + n);
+        f.close();
+    }
+    root.close();
+    for (auto &p : gone) LittleFS.remove(p);
+}
+
+bool format() {
+    LittleFS.end();
+    bool r = LittleFS.format();
+    ok = LittleFS.begin(true, "/kit", 10, "spiffs");
+    return r && ok;
 }
 
 }  // namespace KitFs
@@ -93,57 +223,90 @@ void loop() {
 namespace Kit {
 using namespace KitFs;
 
-bool recording() { return (bool)recFile; }
-uint32_t recordingMs() { return recFile ? millis() - recStart : 0; }
+bool recording() { return vs == VoiceState::RECORDING; }
+bool savingVoice() { return vs == VoiceState::SAVING; }
+uint32_t recordingMs() { return recording() ? millis() - recStart : 0; }
 
 bool startRecording(uint32_t issueId) {
-    if (!ok || recFile || Timer::state().isActive()) return false;
-    stopPlaying();
-    recFile = LittleFS.open(voicePath(issueId), FILE_WRITE);
-    if (!recFile) return false;
-    uint8_t zero[44] = {0};
-    recFile.write(zero, 44);
-    recId = issueId;
-    recBytes = 0;
+    if (!ok || vs != VoiceState::IDLE || Timer::state().isActive() || !ensurePcm()) return false;
+    pcmN = 0;
+    if (!Audio::startRecording()) return false;
+    voiceId = issueId;
     recStart = millis();
-    if (!Audio::startRecording()) {
-        recFile.close();
-        LittleFS.remove(voicePath(issueId));
-        return false;
-    }
+    vs = VoiceState::RECORDING;
     return true;
 }
 
 void stopRecording() {
-    if (!recFile) return;
+    if (vs != VoiceState::RECORDING) return;
     Audio::stopRecording();
-    drainRecording();
-    wavHeader(recFile, recBytes);
-    recFile.close();
-    setIssueVoice(recId, recBytes > Audio::VOICE_RATE / 2);  // keep anything over a quarter second
-    if (recBytes <= Audio::VOICE_RATE / 2) LittleFS.remove(voicePath(recId));
+    drainMic();
+    if (pcmN < Audio::VOICE_RATE / 4) {  // under a quarter second: nothing worth keeping
+        vs = VoiceState::IDLE;
+        return;
+    }
+    saveFile = LittleFS.open(voicePath(voiceId), FILE_WRITE);
+    if (!saveFile) {
+        vs = VoiceState::IDLE;
+        return;
+    }
+    uint8_t h[44];
+    wavHeader(h, pcmN * 2);
+    saveFile.write(h, 44);
+    pcmPos = 0;
+    vs = VoiceState::SAVING;  // the loop writes it out a few KB at a time
 }
 
-bool playing() { return playActive; }
+// Drops a recording or save in progress for this note (used before deleting it).
+static void cancelVoice(uint32_t issueId) {
+    if (voiceId != issueId) return;
+    if (vs == VoiceState::RECORDING) {
+        Audio::stopRecording();
+        vs = VoiceState::IDLE;
+    } else if (vs == VoiceState::SAVING) {
+        if (saveFile) saveFile.close();
+        vs = VoiceState::IDLE;
+    }
+}
+
+bool playing() { return vs == VoiceState::PLAYING; }
+String lastCrash() { return crash; }
 
 bool play(uint32_t issueId) {
     stopPlaying();
-    if (!ok || recFile || Timer::state().isActive()) return false;
-    playFile = LittleFS.open(voicePath(issueId), FILE_READ);
-    if (!playFile) return false;
-    playFile.seek(44);
-    if (!Audio::startPlayback()) {
-        playFile.close();
-        return false;
-    }
-    playActive = true;
+    if (!ok || vs != VoiceState::IDLE || Timer::state().isActive() || !ensurePcm()) return false;
+    String path = voicePath(issueId);
+    if (!voiceCheck(path)) return false;
+    File f = LittleFS.open(path, FILE_READ);
+    if (!f) return false;
+    uint8_t h[44];
+    f.read(h, 44);
+    uint32_t rate = h[24] | h[25] << 8 | h[26] << 16 | (uint32_t)h[27] << 24;
+    size_t bytes = std::min((size_t)(f.size() - 44), MAX_SAMPLES * 2 * (rate == 16000 ? 2 : 1));
+    if (rate == 16000) {  // a 1.4.0 note: read and halve the rate on the way in
+        int16_t tmp[256];
+        pcmN = 0;
+        size_t got;
+        while (pcmN < MAX_SAMPLES && (got = f.read((uint8_t *)tmp, sizeof tmp)) > 0)
+            for (size_t i = 0; i + 1 < got / 2 && pcmN < MAX_SAMPLES; i += 2) pcm[pcmN++] = (tmp[i] + tmp[i + 1]) / 2;
+    } else pcmN = f.read((uint8_t *)pcm, std::min(bytes, MAX_SAMPLES * 2)) / 2;
+    f.close();
+    if (!pcmN || !Audio::startPlayback()) return false;
+    pcmPos = 0;
+    voiceId = issueId;
+    vs = VoiceState::PLAYING;
     return true;
 }
 
 void stopPlaying() {
-    if (playFile) playFile.close();
-    if (playActive) Audio::stopPlayback();
-    playActive = false;
+    if (vs != VoiceState::PLAYING) return;
+    Audio::stopPlayback();
+    vs = VoiceState::IDLE;
+}
+
+void forgetVoice(uint32_t issueId) {
+    if (vs == VoiceState::PLAYING && voiceId == issueId) stopPlaying();
+    cancelVoice(issueId);
 }
 
 }  // namespace Kit

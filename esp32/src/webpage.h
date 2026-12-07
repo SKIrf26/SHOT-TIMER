@@ -259,11 +259,11 @@ else if(kv=='score'){const M=K.matches;if(!M.length)h+='<p class="note">No match
 else if(kv=='gear'){h+='<h2>Gear profiles</h2>'+K.profiles.map(p=>`<div class="ki" style="display:flex;gap:8px;align-items:center"><input type="radio" class="chk" name="gp" ${p.id==K.active?'checked':''} onchange="kop({op:'profile.select',id:${p.id}})">
   <input type="text" value="${esc(p.name)}" onchange="kop({op:'profile.rename',id:${p.id},name:this.value})"><button class="ib" onclick="if(confirm('Delete this profile? Its pack items become every-trip items.'))kop({op:'profile.del',id:${p.id}})">&#x2715;</button></div>`).join('')+
   `<div class="card frm"><input type="text" id="gn" placeholder="New profile, e.g. PCC or 22 trainer"><button class="btn w" onclick="kop({op:'profile.add',name:$('#gn').value})">Add profile</button></div>
-  <p class="note">The profile picks the pack list and is saved with each flag.</p>`}
+  <p class="note">The profile picks the pack list and is saved with each flag.</p>`+(CRASH?`<h2>Last restart</h2><div class="card" style="font:12px/1.5 ui-monospace,Menlo,monospace;word-break:break-all">${esc(CRASH)}</div><p class="note">Send this to whoever maintains the firmware if the timer restarts on its own.</p>`:'')}
 $('#kitbody').innerHTML=h}
 setInterval(()=>{if(!$('#t-kit').classList.contains('hide')&&!document.activeElement.matches('input,select'))kload()},8000);
-let LINK='ap';
-function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver;intro(i.intro)}).catch(()=>{})}
+let LINK='ap',CRASH='';
+function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';CRASH=i.crash||'';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver;intro(i.intro)}).catch(()=>{})}
 info();setInterval(info,15000);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
 ['drills','set','kit','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='hist')hist();if(b.dataset.t=='kit')kload();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});

@@ -42,6 +42,18 @@ static void changed() {
     dirtyAt = millis();
 }
 
+template <class T> static T *find(std::vector<T> &v, uint32_t id) {
+    for (auto &x : v)
+        if (x.id == id) return &x;
+    return nullptr;
+}
+template <class T> static bool erase(std::vector<T> &v, uint32_t id) {
+    auto it = std::remove_if(v.begin(), v.end(), [id](const T &x) { return x.id == id; });
+    bool any = it != v.end();
+    v.erase(it, v.end());
+    return any;
+}
+
 // ------------------------------------------------------------------ load / save
 
 static void seed() {
@@ -170,7 +182,7 @@ static void save() {
 }
 
 void begin() {
-    KitFs::begin();
+    KitFs::begin();  // includes a guard that wipes the kit storage if it keeps failing at start-up
     String s = KitFs::read(FILE_PATH);
     JsonDocument d;
     if (s.length() && !deserializeJson(d, s.c_str())) fromJson(d.as<JsonObjectConst>());
@@ -178,6 +190,18 @@ void begin() {
         seed();
         save();
     }
+    // Voice notes: keep the good ones, repair notes cut short by a restart, drop broken or orphaned files.
+    bool fixed = false;
+    for (auto &i : I) {
+        bool v = KitFs::voiceCheck(voicePath(i.id));
+        if (v != i.voice) {
+            i.voice = v;
+            fixed = true;
+        }
+    }
+    KitFs::removeOrphans([](uint32_t id) { return find(I, id) != nullptr; });
+    if (fixed) save();
+    KitFs::bootDone();
 }
 
 void loop() {
@@ -207,18 +231,6 @@ const Score *score(const String &sid) {
 bool packApplies(const PackItem &p) { return p.profile == 0 || p.profile == active; }
 
 // ------------------------------------------------------------------ changes
-
-template <class T> static T *find(std::vector<T> &v, uint32_t id) {
-    for (auto &x : v)
-        if (x.id == id) return &x;
-    return nullptr;
-}
-template <class T> static bool erase(std::vector<T> &v, uint32_t id) {
-    auto it = std::remove_if(v.begin(), v.end(), [id](const T &x) { return x.id == id; });
-    bool any = it != v.end();
-    v.erase(it, v.end());
-    return any;
-}
 
 void selectProfile(uint32_t id) {
     if (!find(P, id)) return;
@@ -271,6 +283,7 @@ void setIssueVoice(uint32_t id, bool v) {
     }
 }
 void removeIssue(uint32_t id) {
+    forgetVoice(id);
     if (erase(I, id)) {
         KitFs::remove(voicePath(id));
         changed();

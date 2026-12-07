@@ -32,7 +32,7 @@ static volatile int64_t samplesRead = 0;
 // Voice notes (16 kHz): mic -> recBuf -> flash, flash -> playBuf -> speaker.
 static StreamBufferHandle_t recBuf = nullptr, playBuf = nullptr;
 static volatile bool recOn = false, playOn = false;
-static constexpr size_t VOICE_BUF_BYTES = 32 * 1024;  // one second each way
+static constexpr size_t VOICE_BUF_BYTES = 12 * 1024;  // 0.75 s each way at 8 kHz, in internal RAM
 
 // ------------------------------------------------------------------ math helpers
 
@@ -278,12 +278,19 @@ static void audioTask(void *) {
         }
 
         if (recOn && recBuf) {
-            // 48 kHz -> 16 kHz (average of three) with 4x gain: speech is much quieter than shots.
-            int16_t v[FRAME / 3 + 1];
+            // 48 kHz -> 8 kHz (average of six) with 4x gain: speech is much quieter than shots.
+            static int32_t acc = 0;
+            static int accN = 0;
+            int16_t v[FRAME / 6 + 2];
             int m = 0;
-            for (int i = 0; i + 2 < n; i += 3) {
-                int32_t x = ((int32_t)raw[i] + raw[i + 1] + raw[i + 2]) * 4 / 3;
-                v[m++] = (int16_t)constrain(x, -32768, 32767);
+            for (int i = 0; i < n; i++) {
+                acc += raw[i];
+                if (++accN == 6) {
+                    int32_t x = acc * 2 / 3;
+                    v[m++] = (int16_t)constrain(x, -32768, 32767);
+                    acc = 0;
+                    accN = 0;
+                }
             }
             xStreamBufferSend(recBuf, v, m * sizeof(int16_t), 0);
             suppressed = true;
@@ -295,16 +302,29 @@ static void audioTask(void *) {
 
         samplesRead = frameStart + n;
 
-        // Voice playback: 16 kHz -> 48 kHz by repeating each sample three times.
-        int16_t voice[FRAME / 3 + 1];
-        int voiceN = 0;
-        if (playOn && playBuf) voiceN = xStreamBufferReceive(playBuf, voice, (n / 3) * sizeof(int16_t), 0) / sizeof(int16_t);
+        // Voice playback: 8 kHz -> 48 kHz by repeating each sample six times.
+        static int16_t vq[48];
+        static int vqN = 0, vqI = 0, vph = 0;
+        static int16_t vcur = 0;
+        bool voiceOn = playOn && playBuf;
+        if (voiceOn) {
+            if (vqI > 0) {
+                memmove(vq, vq + vqI, (vqN - vqI) * sizeof(int16_t));
+                vqN -= vqI;
+                vqI = 0;
+            }
+            vqN += xStreamBufferReceive(playBuf, vq + vqN, (48 - vqN) * sizeof(int16_t), 0) / sizeof(int16_t);
+        } else vqN = vqI = vph = 0;
 
         // Output: beep or silence, sample-aligned with the input frame just read.
         for (int i = 0; i < n; i++) {
             int64_t s = frameStart + i;
             int32_t v = 0;
-            if (i / 3 < voiceN) v = voice[i / 3];
+            if (voiceOn) {
+                if (vph == 0) vcur = vqI < vqN ? vq[vqI++] : 0;
+                vph = (vph + 1) % 6;
+                v = vcur;
+            }
             if (outStart >= 0 && s >= outStart && s < outStart + outLen) v = beepSample(s - outStart, outLen, outFreq);
             tx[2 * i] = v << 16;
             tx[2 * i + 1] = v << 16;
@@ -343,7 +363,7 @@ static bool codecBegin() {
 bool startRecording() {
     if (!codecReady) return false;
     if (!recBuf) {
-        uint8_t *mem = (uint8_t *)heap_caps_malloc(VOICE_BUF_BYTES + 1, MALLOC_CAP_SPIRAM);
+        uint8_t *mem = (uint8_t *)heap_caps_malloc(VOICE_BUF_BYTES + 1, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         static StaticStreamBuffer_t sb;
         if (!mem) return false;
         recBuf = xStreamBufferCreateStatic(VOICE_BUF_BYTES, 1, mem, &sb);
@@ -360,7 +380,7 @@ size_t readRecording(int16_t *dst, size_t maxSamples) {
 bool startPlayback() {
     if (!codecReady) return false;
     if (!playBuf) {
-        uint8_t *mem = (uint8_t *)heap_caps_malloc(VOICE_BUF_BYTES + 1, MALLOC_CAP_SPIRAM);
+        uint8_t *mem = (uint8_t *)heap_caps_malloc(VOICE_BUF_BYTES + 1, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         static StaticStreamBuffer_t sb;
         if (!mem) return false;
         playBuf = xStreamBufferCreateStatic(VOICE_BUF_BYTES, 1, mem, &sb);

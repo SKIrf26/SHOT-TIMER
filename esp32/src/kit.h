@@ -106,11 +106,14 @@ String scorecardCsv(const String &match);
 void toJson(JsonObject o);
 bool applyOp(JsonObjectConst op, String &err);  // {"op":"issue.add", ...}; see kit.cpp
 
-// Voice notes (16 kHz mono WAV in flash, up to 20 s)
+// Voice notes (8 kHz mono WAV in flash, up to 20 s; recorded into RAM, then saved)
 bool recording();
 bool startRecording(uint32_t issueId);
 void stopRecording();
 uint32_t recordingMs();
+bool savingVoice();             // writing a finished recording to flash
+void forgetVoice(uint32_t issueId);  // stop playing / recording / saving this note
+String lastCrash();             // why the timer last restarted, if it was an error ("" otherwise)
 bool playing();
 bool play(uint32_t issueId);
 void stopPlaying();

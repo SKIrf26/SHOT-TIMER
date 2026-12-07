@@ -438,6 +438,16 @@ void begin(lv_display_t *disp) {
     });
     buildAll();
     if (S().introAnim) Intro::play();
+    if (Kit::lastCrash().length()) {  // after the intro: first sentence only, the details are in the phone app
+        lv_timer_t *t = lv_timer_create(
+            [](lv_timer_t *) {
+                String c = Kit::lastCrash();
+                int dot = c.indexOf('.');
+                toast((dot > 0 ? c.substring(0, dot + 1) : c).c_str());
+            },
+            S().introAnim ? 5200 : 800, nullptr);
+        lv_timer_set_repeat_count(t, 1);
+    }
 }
 
 void onBootButton() {
