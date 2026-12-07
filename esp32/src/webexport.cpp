@@ -9,6 +9,7 @@
 #include "board.h"
 #include "drill_art.h"
 #include "kit.h"
+#include "safe.h"
 #include <LittleFS.h>
 #include "drills.h"
 #include "storage.h"
@@ -185,6 +186,27 @@ static void handleKitOp() {
         return;
     }
     handleKit();
+}
+
+// Gun safe: items, ammo, kits, maintenance tasks (with their due status) and the work log.
+static void handleSafe() {
+    JsonDocument d;
+    Safe::toJson(d.to<JsonObject>());
+    sendJson(d);
+}
+
+static void handleSafeOp() {
+    JsonDocument in;
+    if (deserializeJson(in, server->arg("plain")) || !in.is<JsonObject>()) {
+        server->send(400, "text/plain", "bad json");
+        return;
+    }
+    String err;
+    if (!Safe::applyOp(in.as<JsonObjectConst>(), err)) {
+        server->send(400, "text/plain", err);
+        return;
+    }
+    handleSafe();
 }
 
 static void handleVoice() {
@@ -394,6 +416,15 @@ static void startServer() {
     });
     server->on("/api/kit", HTTP_GET, handleKit);
     server->on("/api/kit", HTTP_POST, handleKitOp);
+    server->on("/api/safe", HTTP_GET, handleSafe);
+    server->on("/api/safe", HTTP_POST, handleSafeOp);
+    server->on("/safe.csv", HTTP_GET, [] {
+        String t = server->arg("t");
+        bool known = false;
+        for (const char *n : Safe::CSV_NAMES) known |= t == n;
+        if (!known) t = "inventory";
+        sendCsv(("safe-" + t + ".csv").c_str(), Safe::csv(t));
+    });
     server->on("/scorecard.csv", HTTP_GET, [] {
         String m = server->arg("match");
         String name = "scorecard-" + m + ".csv";

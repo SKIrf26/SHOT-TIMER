@@ -1,5 +1,6 @@
 // Screens. Each page is built into a container the frame (ui.cpp) owns.
 #pragma once
+#include "safe.h"
 
 #include "ui_common.h"
 
@@ -78,4 +79,8 @@ void supplies();   // supplies and batteries
 void pack();       // packing / pack-up list
 void scorecard();  // personal scorecard
 void pickProfile(std::function<void()> after);
+void safeInventory();    // gun safe: firearms, accessories, gear
+void safeKits();         // firearm + accessories + ammo kits, and which one counts rounds
+void safeAmmo();         // ammo stock
+void safeMaintenance();  // maintenance dashboard
 }  // namespace KitUI

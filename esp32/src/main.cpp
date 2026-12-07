@@ -8,6 +8,7 @@
 #include "audio.h"
 #include "board.h"
 #include "kit.h"
+#include "safe.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui.h"
@@ -75,6 +76,7 @@ void setup() {
     Board::applyTimezone(Storage::tzOffsetMin());
     Timer::setStringCounter(Storage::highestNumber());
     Kit::begin();
+    Safe::begin();
 
     Audio::begin();
 
@@ -106,6 +108,7 @@ void loop() {
     Timer::tick();
     WebExport::loop();
     Kit::loop();
+    Safe::loop();
     UI::tick();
 
     // BOOT button: start / stop

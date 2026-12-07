@@ -119,6 +119,12 @@ static const HomeItem HOME_ITEMS[] = {
     {MID, LV_SYMBOL_EDIT, "Scorecard", "Posted results", KitUI::scorecard, nullptr},
     {MID, LV_SYMBOL_DIRECTORY, "Pack list", "Pack, pack up", KitUI::pack, nullptr},
     {MID, LV_SYMBOL_CHARGE, "Supplies", "Restock, charge", KitUI::supplies, flaggedSupplies},
+    {HEAD, nullptr, "GUN SAFE", nullptr, nullptr, nullptr},
+    {MID, LV_SYMBOL_DRIVE, "Inventory", "Firearms, gear", KitUI::safeInventory, nullptr},
+    {MID, LV_SYMBOL_COPY, "Kits", "Gun + gear", KitUI::safeKits, nullptr},
+    {MID, LV_SYMBOL_GPS, "Ammo", "On hand", KitUI::safeAmmo, [] { return Safe::lowAmmoCount(); }},
+    {MID, LV_SYMBOL_REFRESH, "Service", "What's due", KitUI::safeMaintenance,
+     [] { return Safe::dueCount(Safe::Due::SOON); }},
     {HEAD, nullptr, "", nullptr, nullptr, nullptr},
     {SMALL, LV_SYMBOL_FILE, "History", nullptr, [] { showPage(PAGE_HISTORY); }, nullptr},
     {SMALL, LV_SYMBOL_SETTINGS, "Settings", nullptr, [] { showPage(PAGE_SETTINGS); }, nullptr},
@@ -146,7 +152,7 @@ static lv_obj_t *iconDisc(lv_obj_t *parent, const char *icon, int size, const lv
 }
 
 static void updateHomeKit() {
-    homeKitVer = Kit::version();
+    homeKitVer = Kit::version() + Safe::version();
     for (int i = 0; i < N_HOME; i++) {
         if (!homeBadges[i] || !HOME_ITEMS[i].badge) continue;
         int n = HOME_ITEMS[i].badge();
@@ -435,6 +441,7 @@ void begin(lv_display_t *disp) {
             x.stageName = "Stage " + String(n);
         }
         Storage::save(x);
+        Safe::countString(x);
         if (x.isPractical()) Review::open(x, true);
     });
     buildAll();
@@ -487,7 +494,7 @@ void tick() {
     }
     if (page == PAGE_HISTORY) HistoryPage::update();
     if (page == PAGE_SETTINGS) SettingsPage::update();
-    if (page == PAGE_HOME && Kit::version() != homeKitVer) updateHomeKit();
+    if (page == PAGE_HOME && Kit::version() + Safe::version() != homeKitVer) updateHomeKit();
     static bool wasBusy = false;
     bool b = busy();
     if (b != wasBusy) {

@@ -137,6 +137,14 @@ td .s{color:var(--dim);font-size:11px}
 .restock{border-color:var(--or)}.restock li{margin:4px 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips button{background:var(--p2);border:1px solid var(--ln);color:var(--tx);border-radius:20px;padding:8px 14px;font-weight:700}
 .chips button.on{background:var(--or);color:#111;border-color:var(--or)}
+.tg.r{background:var(--rd);color:#fff;border-color:var(--rd)}
+.pb{height:6px;background:var(--p2);border-radius:3px;margin:8px 0 4px;overflow:hidden}.pb i{display:block;height:100%}
+.st4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.st4 div{background:var(--p1);border:2px solid var(--ln);border-radius:12px;padding:8px 2px;text-align:center;font:700 10px/1.3 system-ui;letter-spacing:.06em;color:var(--dim)}
+.st4 b{display:block;font-size:24px;letter-spacing:0}
+.big{font:700 22px/1 ui-monospace,Menlo,monospace}
+.q6{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}.q6 .btn{padding:9px 0;font-size:12px}
+.ckl{display:flex;align-items:center;gap:10px;padding:6px 0}
+#safebody .frm input:not(.chk),#safebody .frm select{width:100%;max-width:none}
 .frm{display:grid;gap:8px}.frm .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kseg button{letter-spacing:.02em;padding:10px 2px;font-size:11px;white-space:nowrap}
 td.n{white-space:nowrap}
@@ -166,6 +174,9 @@ td.n{white-space:nowrap}
 <section id="t-kit" class="hide">
 <div class="seg kseg" id="kitseg"><button data-v="fix" class="on">Fix later</button><button data-v="stock">Supplies</button><button data-v="pack">Pack</button><button data-v="score">Scores</button><button data-v="gear">Gear</button></div>
 <div id="kitbody"><p class="note">Loading...</p></div></section>
+<section id="t-safe" class="hide">
+<div class="seg kseg" id="safeseg"><button data-v="maint" class="on">Service</button><button data-v="inv">Inventory</button><button data-v="kits">Kits</button><button data-v="ammo">Ammo</button><button data-v="xls">Export</button></div>
+<div id="safebody"><p class="note">Loading...</p></div></section>
 <section id="t-hist" class="hide">
 <h2>Export</h2><div class="grid2">
 <a class="btn g" href="/strings.csv">History CSV</a><a class="btn g" href="/strings.json">History JSON</a>
@@ -180,6 +191,7 @@ td.n{white-space:nowrap}
 <button data-t="drills" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>Drills</button>
 <button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
 <button data-t="kit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 13h18"/></svg>Kit</button>
+<button data-t="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="17" rx="2"/><circle cx="12" cy="11.5" r="3.5"/><path d="M12 8v1M12 14v1M7 20v2M17 20v2"/></svg>Safe</button>
 <button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>History</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -262,11 +274,92 @@ else if(kv=='gear'){h+='<h2>Gear profiles</h2>'+K.profiles.map(p=>`<div class="k
   <p class="note">The profile picks the pack list and is saved with each flag.</p>`+(CRASH?`<h2>Last restart</h2><div class="card" style="font:12px/1.5 ui-monospace,Menlo,monospace;word-break:break-all">${esc(CRASH)}</div><p class="note">Send this to whoever maintains the firmware if the timer restarts on its own.</p>`:'')}
 $('#kitbody').innerHTML=h}
 setInterval(()=>{if(!$('#t-kit').classList.contains('hide')&&!document.activeElement.matches('input,select'))kload()},8000);
+// ---- gun safe
+let SF=null,sv='maint',skind='firearm',sopen=0,sedit=0;
+const SKINDS=[['firearm','Firearms'],['accessory','Accessories'],['gear','Gear']];
+function sload(){return fetch('/api/safe').then(r=>r.json()).then(k=>{SF=k;sdraw()}).catch(()=>{})}
+function sop(o){return fetch('/api/safe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})
+ .then(r=>{if(!r.ok)return r.text().then(t=>{throw t});return r.json()}).then(k=>{SF=k;sdraw()}).catch(e=>toast(typeof e=='string'?e:'Not saved',1))}
+document.querySelectorAll('#safeseg button').forEach(b=>b.onclick=()=>{sv=b.dataset.v;sopen=sedit=0;sdraw()});
+const sitem=id=>SF.items.find(i=>i.id==id),sammo=id=>SF.ammo.find(a=>a.id==id);
+const ititle=i=>i?(i.name||[i.make,i.model].filter(x=>x).join(' ')||'Item'):'';
+const atitle=a=>a?[a.cal,a.name].filter(x=>x).join(' ')||'Ammo':'';
+const nf=n=>(+n||0).toLocaleString();
+const v=id=>{const e=$('#'+id);return e?e.value.trim():''},vi=id=>parseInt(v(id))||0;
+const DUEC={due:'var(--rd)',soon:'var(--or)',ok:'var(--gn)'},DUET={due:'DUE',soon:'SOON',ok:'OK'},DUEG={due:'r',soon:'o',ok:'g'};
+function kitSel(){return `<div class="card kgear"><label>Count rounds for</label><select onchange="sop({op:'kit.select',id:+this.value})"><option value="0">Nothing (off)</option>${SF.kits.map(k=>`<option value="${k.id}"${k.id==SF.active?' selected':''}>${esc(k.name)}</option>`).join('')}</select></div>`}
+function taskHtml(t,showItem){const it=sitem(t.item);let sub=[];if(t.everyRounds)sub.push(nf(t.roundsSince)+' / '+nf(t.everyRounds)+' rds');if(t.everyDays)sub.push((t.daysSince>=0?t.daysSince:'?')+' / '+t.everyDays+' days');
+ let h=`<div class="ki">${showItem&&it?`<div class="s">${esc(ititle(it))}</div>`:''}<div class="t">${esc(t.name)}<span class="tg ${DUEG[t.due]}">${DUET[t.due]}</span></div>
+ <div class="pb"><i style="width:${Math.min(100,t.progress*100)}%;background:${DUEC[t.due]}"></i></div><div class="s">${sub.join(' · ')}${t.lastAt?' · last done '+dshort(t.lastAt):''}</div>
+ <div class="b"><button class="btn" style="background:var(--gn);color:#06140c" onclick="if(confirm('Mark ${esc(t.name).replace(/'/g,'')} done?')){const n=prompt('Note (optional)','');sop({op:'task.done',id:${t.id},note:n||''})}">&#10003; Done</button>
+ <button class="btn g" onclick="sedit=sedit==${t.id}?0:${t.id};sdraw()">Edit</button></div>`;
+ if(sedit==t.id)h+=`<div class="frm" style="margin-top:10px"><input type="text" id="te${t.id}" value="${esc(t.name)}" placeholder="Task">
+ <div class="r2"><input type="number" id="tr${t.id}" value="${t.everyRounds||''}" placeholder="Every … rounds"><input type="number" id="td${t.id}" value="${t.everyDays||''}" placeholder="Every … days"></div>
+ <div class="r2"><button class="btn" onclick="sedit=0;sop({op:'task.set',id:${t.id},name:v('te${t.id}'),everyRounds:vi('tr${t.id}'),everyDays:vi('td${t.id}')})">Save</button><button class="btn g" onclick="if(confirm('Remove this task?')){sedit=0;sop({op:'task.del',id:${t.id}})}">Remove</button></div></div>`;
+ return h+'</div>'}
+function logHtml(l,showItem){const it=sitem(l.item);return `<div class="ki" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><b>${showItem&&it?esc(ititle(it))+': ':''}${esc(l.text)}</b><div class="s">${[dshort(l.at),l.rounds?nf(l.rounds)+' rds':''].filter(x=>x).join(' · ')}</div></div>
+ <button class="ib" onclick="if(confirm('Delete this log entry?'))sop({op:'log.del',id:${l.id}})">&#x2715;</button></div>`}
+function itemForm(i,kind){const p=i?'e':'n',g=(i?i.kind:kind)=='gear';return `<div class="frm" style="margin-top:10px">
+ <input type="text" id="${p}nm" placeholder="Name, e.g. ${kind=='firearm'?'Glock 34':kind=='accessory'?'RMR':'Belt'}" value="${esc(i?i.name:'')}">
+ <div class="r2"><input type="text" id="${p}mk" placeholder="Make" value="${esc(i?i.make:'')}"><input type="text" id="${p}md" placeholder="Model" value="${esc(i?i.model:'')}"></div>
+ ${g?'':`<div class="r2"><input type="text" id="${p}sn" placeholder="Serial" value="${esc(i?i.serial:'')}"><input type="text" id="${p}cl" placeholder="Caliber" value="${esc(i?i.cal:'')}"></div>
+ <input type="number" id="${p}rd" placeholder="Rounds fired so far" value="${i&&i.rounds?i.rounds:''}">`}
+ <input type="text" id="${p}nt" placeholder="Notes" value="${esc(i?i.notes:'')}">
+ <button class="btn w" onclick="sop({op:'${i?'item.set':'item.add'}',${i?'id:'+i.id+',':''}kind:'${i?i.kind:kind}',name:v('${p}nm'),make:v('${p}mk'),model:v('${p}md'),serial:v('${p}sn'),cal:v('${p}cl'),rounds:vi('${p}rd'),notes:v('${p}nt')})${i?'.then(()=>{sedit=0})':''}">${i?'Save':'Add'}</button></div>`}
+function kitForm(k){const id=k?k.id:0,acc=SF.items.filter(i=>i.kind!='firearm');return `<div class="frm" style="margin-top:10px">
+ <input type="text" id="kn${id}" placeholder="Kit name, e.g. Carry Optics" value="${esc(k?k.name:'')}">
+ <label class="s">Firearm</label><select id="kf${id}"><option value="0">None</option>${SF.items.filter(i=>i.kind=='firearm').map(i=>`<option value="${i.id}"${k&&k.firearm==i.id?' selected':''}>${esc(ititle(i))}</option>`).join('')}</select>
+ <label class="s">Ammo</label><select id="ka${id}"><option value="0">None</option>${SF.ammo.map(a=>`<option value="${a.id}"${k&&k.ammo==a.id?' selected':''}>${esc(atitle(a))}</option>`).join('')}</select>
+ <label class="s">Accessories &amp; gear</label>${acc.length?acc.map(i=>`<label class="ckl"><input type="checkbox" class="chk kc${id}" value="${i.id}"${k&&k.items.includes(i.id)?' checked':''}><span style="flex:1">${esc(ititle(i))}</span><span class="s">${i.kind}</span></label>`).join(''):'<p class="note">Add accessories and gear on the Inventory tab first.</p>'}
+ <button class="btn w" onclick="sedit=0;sop({op:'kit.save',id:${id},name:v('kn${id}'),firearm:+$('#kf${id}').value,ammo:+$('#ka${id}').value,items:[...document.querySelectorAll('.kc${id}:checked')].map(c=>+c.value)})">Save kit</button>
+ ${k?`<button class="btn g w" onclick="if(confirm('Delete this kit? The firearm, accessories and ammo stay in the safe.')){sedit=0;sop({op:'kit.del',id:${id}})}">Delete kit</button>`:''}</div>`}
+function sdraw(){if(!SF)return;document.querySelectorAll('#safeseg button').forEach(b=>b.classList.toggle('on',b.dataset.v==sv));
+let h='';const T=SF.tasks.slice().sort((a,b)=>b.progress-a.progress),low=SF.ammo.filter(a=>a.low>0&&a.count<=a.low);
+if(sv=='maint'){const c=d=>SF.tasks.filter(t=>t.due==d).length;
+ h+=`<div class="st4"><div style="${c('due')?'border-color:var(--rd);color:var(--rd)':''}"><b>${c('due')}</b>DUE</div><div style="${c('soon')?'border-color:var(--or);color:var(--or)':''}"><b>${c('soon')}</b>SOON</div><div style="${c('ok')?'border-color:var(--gn);color:var(--gn)':''}"><b>${c('ok')}</b>OK</div><div style="${low.length?'border-color:var(--or);color:var(--or)':''}"><b>${low.length}</b>AMMO LOW</div></div>`+kitSel();
+ h+=T.length?'<h2>Most due first</h2>'+T.map(t=>taskHtml(t,true)).join(''):'<p class="note">No maintenance tasks yet. Add a firearm on the Inventory tab: it comes with Clean, Lubricate and Recoil spring tasks.</p>';
+ if(SF.log.length)h+='<h2>Recent work</h2>'+SF.log.slice(0,10).map(l=>logHtml(l,true)).join('');
+ h+=`<p class="note">Live-fire strings and counted shots add rounds to the selected kit's firearm and accessories, and take them off its ammo. Dry-fire drills don't count.</p>`}
+else if(sv=='inv'){h+=`<div class="seg">${SKINDS.map(([k,t])=>`<button class="${k==skind?'on':''}" onclick="skind='${k}';sopen=sedit=0;sdraw()">${t} (${SF.items.filter(i=>i.kind==k).length})</button>`).join('')}</div>`;
+ const L=SF.items.filter(i=>i.kind==skind);
+ h+=L.map(i=>{const tk=T.filter(t=>t.item==i.id),worst=tk.find(t=>t.due!='ok'),kits=SF.kits.filter(k=>k.firearm==i.id||k.items.includes(i.id)).map(k=>k.name);
+  let x=`<div class="ki"><div class="t" onclick="sopen=sopen==${i.id}?0:${i.id};sedit=0;sdraw()" style="cursor:pointer">${esc(ititle(i))}${worst?`<span class="tg ${DUEG[worst.due]}">${worst.due=='due'?'Due':'Soon'}: ${esc(worst.name)}</span>`:i.kind!='gear'?`<span class="tg">${nf(i.rounds)} rds</span>`:''}</div>
+  <div class="s">${[i.name&&!i.name.includes(i.make)&&i.make,i.model,i.cal,i.serial&&'SN '+i.serial].filter(x=>x).map(esc).join(' · ')}</div>`;
+  if(sopen==i.id){x+=`${i.notes?`<div style="margin-top:6px">${esc(i.notes)}</div>`:''}<div class="s" style="margin-top:6px">${i.kind!='gear'?nf(i.rounds)+' rounds · ':''}${kits.length?'Kits: '+kits.map(esc).join(', ')+' · ':''}added ${dshort(i.added)||'?'}</div>
+   ${i.kind!='gear'?`<div class="q6">${[-50,50,100,200,500].map(n=>`<button class="btn g" onclick="sop({op:'item.rounds',id:${i.id},add:${n}})">${n>0?'+':''}${n}</button>`).join('')}</div>`:''}
+   <div class="b"><button class="btn g" onclick="sedit=sedit==-${i.id}?0:-${i.id};sdraw()">Edit details</button><button class="btn g" onclick="if(confirm('Remove from the safe? Its tasks and log go too.'))sop({op:'item.del',id:${i.id}})">Remove</button></div>
+   ${sedit==-i.id?itemForm(i):''}<h2>Maintenance</h2>${tk.map(t=>taskHtml(t,false)).join('')||'<p class="note">No tasks.</p>'}
+   <div class="frm"><input type="text" id="tn${i.id}" placeholder="New task, e.g. Clean"><div class="r2"><input type="number" id="tr0${i.id}" placeholder="Every … rounds"><input type="number" id="td0${i.id}" placeholder="Every … days"></div>
+   <button class="btn g w" onclick="sop({op:'task.add',item:${i.id},name:v('tn${i.id}'),everyRounds:vi('tr0${i.id}'),everyDays:vi('td0${i.id}')})">Add task</button></div>
+   <h2>Work log</h2><div class="frm"><div style="display:flex;gap:8px"><input type="text" id="lg${i.id}" placeholder="What was done?"><button class="btn" onclick="sop({op:'log.add',item:${i.id},text:v('lg${i.id}')})">Log</button></div></div>
+   ${SF.log.filter(l=>l.item==i.id).slice(0,15).map(l=>logHtml(l,false)).join('')}`}
+  return x+'</div>'}).join('')||'<p class="note">Nothing here yet.</p>';
+ h+=`<h2>Add ${({firearm:'a firearm',accessory:'an accessory',gear:'gear'})[skind]}</h2><div class="card">${itemForm(null,skind)}</div>`}
+else if(sv=='kits'){h+=kitSel()+'<p class="note">A kit is a firearm saved with its accessories and ammo.</p>';
+ h+=SF.kits.map(k=>{const f=sitem(k.firearm),a=sammo(k.ammo),acc=k.items.map(sitem).filter(x=>x).map(ititle);
+  return `<div class="ki"><div class="t">${esc(k.name)}${k.id==SF.active?'<span class="tg g">IN USE</span>':''}</div><div class="s">${[f&&ititle(f),acc.join(', '),a&&atitle(a)+' ('+nf(a.count)+')'].filter(x=>x).map(esc).join(' · ')||'Empty'}</div>
+  <div class="b">${k.id!=SF.active?`<button class="btn" onclick="sop({op:'kit.select',id:${k.id}})">Use this kit</button>`:''}<button class="btn g" onclick="sedit=sedit==${k.id}?0:${k.id};sdraw()">Edit</button></div>${sedit==k.id?kitForm(k):''}</div>`}).join('');
+ h+=`<h2>New kit</h2><div class="card">${kitForm(null)}</div>`}
+else if(sv=='ammo'){const tot=SF.ammo.reduce((s,a)=>s+a.count,0);
+ h+=`<div class="card restock"><b class="big">${nf(tot)}</b> <span class="note">rounds on hand</span>${low.length?`<div style="color:var(--or);margin-top:6px">Low: ${low.map(a=>esc(atitle(a))).join(', ')}</div>`:''}</div>`;
+ h+=SF.ammo.map(a=>{const lo=a.low>0&&a.count<=a.low;return `<div class="ki"><div class="t" onclick="sedit=sedit==${a.id}?0:${a.id};sdraw()" style="cursor:pointer"><span style="flex:1">${esc(a.cal||'Ammo')}<div class="s" style="font-weight:400">${esc(a.name)}</div></span><span class="big" style="color:${lo?'var(--or)':'var(--tx)'}">${nf(a.count)}</span></div>
+  ${lo?`<span class="tg o" style="display:inline-block;margin-top:6px">LOW · warn at ${nf(a.low)}</span>`:''}
+  <div class="q6">${[-100,-50,50,100,500].map(n=>`<button class="btn g" onclick="sop({op:'ammo.adj',id:${a.id},add:${n}})">${n>0?'+':''}${n}</button>`).join('')}</div>
+  ${sedit==a.id?`<div class="frm" style="margin-top:10px"><div class="r2"><input type="text" id="ac${a.id}" value="${esc(a.cal)}" placeholder="Caliber"><input type="text" id="an${a.id}" value="${esc(a.name)}" placeholder="Load / brand"></div>
+  <div class="r2"><input type="number" id="ak${a.id}" value="${a.count}" placeholder="On hand"><input type="number" id="al${a.id}" value="${a.low||''}" placeholder="Warn at or below"></div>
+  <div class="r2"><button class="btn" onclick="sedit=0;sop({op:'ammo.set',id:${a.id},cal:v('ac${a.id}'),name:v('an${a.id}'),count:vi('ak${a.id}'),low:vi('al${a.id}')})">Save</button><button class="btn g" onclick="if(confirm('Remove this ammo?')){sedit=0;sop({op:'ammo.del',id:${a.id}})}">Remove</button></div></div>`:''}</div>`}).join('');
+ h+=`<h2>Add ammo</h2><div class="card frm"><div class="r2"><input type="text" id="acn" placeholder="Caliber, e.g. 9mm"><input type="text" id="ann" placeholder="Load, e.g. 124 gr FMJ"></div>
+ <div class="r2"><input type="number" id="akn" placeholder="Rounds on hand"><input type="number" id="aln" placeholder="Warn at or below"></div><button class="btn w" onclick="sop({op:'ammo.add',cal:v('acn'),name:v('ann'),count:vi('akn'),low:vi('aln')})">Add ammo</button></div>`}
+else if(sv=='xls'){h+=`<h2>Spreadsheets</h2><p class="note">CSV files open in Excel, Numbers and Google Sheets.</p><div class="grid2">
+ ${[['inventory','Inventory'],['maintenance','Maintenance'],['log','Work log'],['ammo','Ammo'],['kits','Kits']].map(([k,t])=>`<a class="btn g" href="/safe.csv?t=${k}">${t}</a>`).join('')}</div>
+ <p class="note">If a download does nothing, open this page in your normal browser (192.168.4.1) instead of the sign-in window. The timer can also save all five to its SD card from Inventory or Service.</p>`}
+$('#safebody').innerHTML=h}
+setInterval(()=>{if(!$('#t-safe').classList.contains('hide')&&!document.activeElement.matches('input,select'))sload()},8000);
 let LINK='ap',CRASH='';
 function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';CRASH=i.crash||'';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver;intro(i.intro)}).catch(()=>{})}
 info();setInterval(info,15000);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
-['drills','set','kit','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='hist')hist();if(b.dataset.t=='kit')kload();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});
+['drills','set','kit','safe','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='hist')hist();if(b.dataset.t=='kit')kload();if(b.dataset.t=='safe')sload();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});
 // ---- drills
 let D=[],kind='pistol',cur=null,ci=0;
 fetch('/api/drills').then(r=>r.json()).then(d=>{D=d;list()});

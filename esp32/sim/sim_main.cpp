@@ -6,6 +6,7 @@
 #include <string>
 
 #include "sim.h"
+#include "board.h"
 #include "storage.h"
 #include "ui.h"
 #include "ui_pages.h"
@@ -199,6 +200,60 @@ int main(int argc, char **argv) {
 
     // Range kit sample data
     Kit::begin();
+    {
+        Safe::begin();
+        Safe::Item g;
+        g.kind = Safe::Kind::FIREARM;
+        g.name = "Glock 34";
+        g.make = "Glock";
+        g.model = "34 Gen5 MOS";
+        g.serial = "BXRT112";
+        g.caliber = "9mm";
+        g.rounds = 0;
+        uint32_t glock = Safe::addItem(g);
+        g.name = "AR-15 16\"";
+        g.make = "BCM";
+        g.model = "RECCE-16";
+        g.serial = "";
+        g.caliber = "5.56";
+        uint32_t ar = Safe::addItem(g);
+        Safe::Item a;
+        a.kind = Safe::Kind::ACCESSORY;
+        a.name = "RMR Type 2";
+        a.make = "Trijicon";
+        uint32_t rmr = Safe::addItem(a);
+        a.name = "Streamlight TLR-1";
+        a.make = "Streamlight";
+        uint32_t tlr = Safe::addItem(a);
+        a.kind = Safe::Kind::GEAR;
+        a.name = "Kydex holster";
+        a.make = "";
+        uint32_t hol = Safe::addItem(a);
+        uint32_t nine = Safe::addAmmo({0, "9mm", "124 gr FMJ, S&B", 1850, 500});
+        Safe::addAmmo({0, "5.56", "55 gr M193", 320, 500});
+        Safe::addAmmo({0, ".22 LR", "CCI Mini-Mag", 2400, 0});
+        Safe::saveKit({0, "Carry Optics", glock, {rmr, tlr, hol}, nine});
+        Safe::saveKit({0, "Rifle", ar, {}, 0});
+        Safe::addRounds(glock, 2950);
+        Safe::addRounds(rmr, 2950);
+        Safe::addRounds(ar, 410);
+        for (auto &t : Safe::tasks()) {
+            Safe::Task x = t;
+            if (x.item == glock && x.name == "Clean") x.lastRounds = 2550;
+            else if (x.item == glock && x.name == "Lubricate") x.lastRounds = 2900, x.lastAt -= 26LL * 86400000;
+            else if (x.item == glock) x.lastRounds = 0;
+            else x.lastRounds = 0, x.lastAt -= 40LL * 86400000;
+            Safe::updateTask(x);
+        }
+        Safe::Task bt;
+        bt.item = rmr;
+        bt.name = "Battery";
+        bt.everyDays = 365;
+        bt.lastAt = Board::nowMs() - 120LL * 86400000;
+        Safe::addTask(bt);
+        Safe::addLog(glock, "Replaced recoil spring");
+        Safe::addLog(ar, "Clean");
+    }
     Kit::addIssue("Mag 3", "Failed to lock the slide back twice.");
     Kit::addIssue("Optic", "");
     Kit::setIssueVoice(Kit::issues().front().id, true);
@@ -248,6 +303,10 @@ int main(int argc, char **argv) {
 
     // ---- home screen, then into the timer
     if (want("home")) shot("00_home");
+    if (only && want("safe")) {  // scrolls the home screen, so only on its own
+        scrollDown();
+        shot("70_safe_home");
+    }
     tapText("Timers");
     pump(300);
 
@@ -418,6 +477,41 @@ int main(int argc, char **argv) {
         tapText("Stage 2");
         pump(200);
         shot("58_kit_score_edit");
+        UI::closeOverlay();
+        pump(200);
+    }
+    if (want("safe")) {
+        resetTimer();
+        KitUI::safeInventory();
+        pump(200);
+        shot("71_safe_inventory");
+        tapText("Glock 34");
+        pump(200);
+        shot("72_safe_item");
+        scrollDown();
+        shot("73_safe_item_scrolled");
+        UI::closeOverlay();
+        pump(200);
+        shot("74_safe_back");
+        UI::closeOverlay();
+        KitUI::safeKits();
+        pump(200);
+        shot("75_safe_kits");
+        tapText("Carry Optics");
+        pump(200);
+        shot("76_safe_kit_edit");
+        UI::closeOverlay();
+        pump(200);
+        UI::closeOverlay();
+        KitUI::safeAmmo();
+        pump(200);
+        shot("77_safe_ammo");
+        UI::closeOverlay();
+        KitUI::safeMaintenance();
+        pump(200);
+        shot("78_safe_maint");
+        scrollDown();
+        shot("79_safe_maint_scrolled");
         UI::closeOverlay();
         pump(200);
     }

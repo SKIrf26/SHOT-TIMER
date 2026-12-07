@@ -152,6 +152,7 @@ static void saveSeries(const char *scoreText) {
         s.points = v.toDouble();
     }
     Storage::save(s);
+    Safe::countString(s);
 }
 
 // ------------------------------------------------------------------ screen

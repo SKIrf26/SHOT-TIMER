@@ -74,6 +74,26 @@ doesn't need an SD card. The phone app's **Kit** tab shows and edits all of it.
   the posted hit factor, points and place, or mark it score pending. Export it as CSV to the SD card or from the
   phone app.
 
+### Gun safe
+
+The home screen's **GUN SAFE** section keeps track of what you own and what it needs. Everything is saved in the
+timer's internal flash (no SD card needed) and is also on the phone app's **Safe** tab.
+
+- **Inventory**: firearms, accessories (optics, lights, suppressors, mags) and other gear, with make, model,
+  serial, caliber, round count and notes. Each item has its own maintenance tasks and work log.
+- **Kits**: a firearm saved with its accessories and ammo. Pick the kit you're shooting under
+  **Count rounds for**: every live-fire string and every counted shot adds rounds to that kit's firearm and
+  accessories and takes them off its ammo. Dry-fire drills don't count. Choose "Nothing (off)" to stop counting.
+- **Ammo**: each caliber and load with rounds on hand and an optional "warn at or below" level. The home tile
+  shows how many are low.
+- **Service** (maintenance dashboard): every task, most due first. A task is due after a number of rounds, a
+  number of days, or whichever comes first, and shows **Soon** from 80%. New firearms start with Clean
+  (500 rounds or 90 days), Lubricate (250 rounds or 30 days) and Recoil spring (5,000 rounds). Tap **Done** to
+  log it and restart the count.
+- **Spreadsheets**: Inventory and Service have **Export spreadsheets to SD card**, which saves
+  `safe-inventory.csv`, `safe-ammo.csv`, `safe-kits.csv`, `safe-maintenance.csv` and `safe-log.csv` in
+  `/stagetimer`. The phone app's Safe tab, Export, downloads the same files.
+
 ### Modes
 
 - **Shot timer.** Press **START**. After the delay the beep sounds, and every shot is listed with its time and

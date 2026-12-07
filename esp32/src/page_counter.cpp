@@ -28,6 +28,7 @@ static uint32_t shownCount = 0xFFFFFFFF;
 static void saveLifetime() {
     if (lifetime != lifetimeSaved) {
         Storage::setLifetimeShots(lifetime);
+        Safe::countShots(lifetime - lifetimeSaved);  // rounds for the gun safe kit, in batches
         lifetimeSaved = lifetime;
     }
 }
