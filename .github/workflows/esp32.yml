@@ -1,0 +1,57 @@
+name: Build ESP32 firmware
+
+on:
+  push:
+    branches: [ main, master ]
+    paths: [ 'esp32/**', '.github/workflows/esp32.yml' ]
+  pull_request:
+    paths: [ 'esp32/**', '.github/workflows/esp32.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            esp32/.pio/libdeps
+          key: pio-${{ runner.os }}-${{ hashFiles('esp32/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build firmware
+        working-directory: esp32
+        run: pio run -e full
+
+      - name: Collect firmware
+        run: |
+          mkdir -p out
+          cp esp32/.pio/build/full/StageTimer-full.bin out/StageTimer-ESP32-Touch-LCD-3.5.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StageTimer-esp32-firmware
+          path: out/*.bin
+
+      - name: Publish as a GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: esp32-build-${{ github.run_number }}
+          name: Stage Timer ESP32 firmware build ${{ github.run_number }}
+          body: |
+            StageTimer-ESP32-Touch-LCD-3.5.bin is a full-flash image for the Waveshare ESP32-Touch-LCD-3.5.
+            Write it at offset 0x0 (see esp32/README.md).
+          files: out/*.bin
