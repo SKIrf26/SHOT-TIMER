@@ -48,7 +48,7 @@ static lv_obj_t *openPage(const char *title, void (*fill)(), lv_obj_t **header =
         [](lv_timer_t *) {
             static int lastState = 0;
             int st = Kit::recording() ? 1 : Kit::savingVoice() ? 2 : Kit::playing() ? 3 : 0;
-            if (Kit::version() != shownVer || (st != lastState && st != 3 && lastState != 3)) {
+            if (Kit::version() != shownVer || st != lastState) {
                 lastState = st;
                 refill();
                 return;
@@ -230,10 +230,21 @@ static void fill() {
                          if (!Kit::startRecording(id)) toast("Can't record right now.");
                          later();
                      });
-                if (is->voice)
-                    wide(k, LV_SYMBOL_PLAY "  Play it back", P.surfaceVar, P.onBg, [id] { Kit::play(id); });
+                if (is->voice) {
+                    bool on = Kit::playingId() == id;
+                    wide(k, on ? LV_SYMBOL_STOP "  Stop" : LV_SYMBOL_PLAY "  Play it back", P.surfaceVar, P.onBg, [id, on] {
+                        if (on) Kit::stopPlaying();
+                        else Kit::play(id);
+                        toast(Kit::voiceStatus().c_str());
+                        later();
+                    });
+                }
             }
-            note = is->text;
+            static uint32_t noteFor = 0;
+            if (noteFor != lastId) {  // keep what's typed when the page redraws
+                note = is->text;
+                noteFor = lastId;
+            }
             textField(k, "What happened? (optional)", note, false, [](const char *t) { note = t; });
             wide(k, "Done", P.primary, P.onPrimary, [id] {
                 hideKeyboard();
@@ -334,9 +345,16 @@ static void fill() {
         uint32_t id = i.id;
         bool done = i.done;
         if (i.voice) {
-            lv_obj_t *pb = button(br, LV_SYMBOL_PLAY, P.surfaceVar, P.onBg, &font_ui_16, [id] {
-                if (!Kit::play(id)) toast("Can't play right now.");
-            });
+            bool on = Kit::playingId() == id;
+            lv_obj_t *pb = button(br, on ? LV_SYMBOL_STOP : LV_SYMBOL_PLAY, on ? P.primary : P.surfaceVar,
+                                  on ? P.onPrimary : P.onBg, &font_ui_16, [id, on] {
+                                      if (on) Kit::stopPlaying();
+                                      else {
+                                          Kit::play(id);
+                                          toast(Kit::voiceStatus().c_str());
+                                      }
+                                      later();
+                                  });
             lv_obj_set_size(pb, 52, 40);
         }
         lv_obj_t *fb = button(br, done ? "Reopen" : LV_SYMBOL_OK "  Fixed", done ? P.surfaceVar : P.go,

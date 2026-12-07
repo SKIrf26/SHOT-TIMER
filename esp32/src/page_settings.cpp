@@ -190,16 +190,20 @@ static void openStopping() {
 }
 
 static void openBeep() {
-    lv_obj_t *b = openOverlay("Beep");
+    lv_obj_t *b = openOverlay("Beep & sound");
     TimerSettings &s = S();
     lv_obj_t *tb = button(b, LV_SYMBOL_VOLUME_MAX "  Test beep", P.primary, P.onPrimary, &font_ui_20,
                           [] { Timer::testBeep(); });
     lv_obj_set_size(tb, LV_PCT(100), 52);
-    intStepper(b, "Volume", nullptr, &s.beepVolume, 5, 10, 100, [](int v) { return String(v) + "%"; });
+    intStepper(b, "Beep volume", "Start and par beeps. Set apart from other sounds, so the beep stays the same.",
+               &s.beepVolume, 5, 10, 100, [](int v) { return String(v) + "%"; });
     intStepper(b, "Pitch", "Higher pitches cut through ear protection better.", &s.beepFreqHz, 100, 1000, 4000,
                [](int v) { return String(v) + " Hz"; });
     intStepper(b, "Length", "Par beeps are capped at 250 ms.", &s.beepDurationMs, 50, 100, 1000,
                [](int v) { return String(v) + " ms"; });
+    section(b, "Other sounds");
+    intStepper(b, "Voice note volume", "Playback of Fix later voice notes.", &s.voiceVolume, 5, 0, 100,
+               [](int v) { return String(v) + "%"; });
     finishScrollPage(b);
 }
 
@@ -243,7 +247,7 @@ static const Entry ENTRIES[] = {
     {LV_SYMBOL_BELL, "Start signal & par", openStart},
     {LV_SYMBOL_AUDIO, "Shot detection", openDetection},
     {LV_SYMBOL_STOP, "Stopping", openStopping},
-    {LV_SYMBOL_VOLUME_MAX, "Beep", openBeep},
+    {LV_SYMBOL_VOLUME_MAX, "Beep & sound", openBeep},
     {LV_SYMBOL_IMAGE, "Display", openDisplay},
     {LV_SYMBOL_WIFI, "Phone link", PhoneLink::open},
     {LV_SYMBOL_SETTINGS, "Clock & about", openAbout},
@@ -268,7 +272,7 @@ static String subtitle(int i) {
             if (s.maxShots) t += " · after " + String(s.maxShots) + " shots";
             return t;
         }
-        case 4: return String(s.beepFreqHz) + " Hz · " + String(s.beepDurationMs) + " ms · " + String(s.beepVolume) + "%";
+        case 4: return "Beep " + String(s.beepVolume) + "% · Voice " + String(s.voiceVolume) + "% · " + String(s.beepFreqHz) + " Hz";
         case 5: return String(s.outdoorTheme ? "Outdoor theme" : "Dark theme") + " · " + String(s.brightness) + "%";
         case 6: return WebExport::running() ? "On · " + WebExport::ssid() : String("Settings, lessons and videos on your phone");
         default: return Board::rtcValid() ? Fmt::date(Board::nowMs()) : String("Clock not set");

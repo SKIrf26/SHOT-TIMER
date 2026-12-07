@@ -35,7 +35,8 @@ void resetDetector();
 
 // Codec settings.
 void setMicGainDb(int db);
-void setVolume(int percent);
+void setVolume(int percent);       // beeps, 0..100
+void setVoiceVolume(int percent);  // voice-note playback, 0..100
 void setBeepTone(int freqHz, int startDurMs);
 
 // Beeps. Times are absolute sample numbers. index 0 = start beep (tone-tracked), 1.. = par beeps,

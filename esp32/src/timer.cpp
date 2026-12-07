@@ -48,6 +48,7 @@ void updateSettings(const TimerSettings &s) {
     Audio::setDetector(s.thresholdDb, s.echoRejectMs, s.echoLevelFilter);
     Audio::setMicGainDb(s.micGainDb);
     Audio::setVolume(s.beepVolume);
+    Audio::setVoiceVolume(s.voiceVolume);
     Audio::setBeepTone(s.beepFreqHz, s.beepDurationMs);
 }
 

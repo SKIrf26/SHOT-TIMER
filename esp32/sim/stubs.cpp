@@ -182,6 +182,8 @@ bool startRecording(uint32_t) { return false; }
 void stopRecording() {}
 uint32_t recordingMs() { return 0; }
 bool playing() { return false; }
+uint32_t playingId() { return 0; }
+String voiceStatus() { return ""; }
 bool savingVoice() { return false; }
 void forgetVoice(uint32_t) {}
 String lastCrash() { return ""; }

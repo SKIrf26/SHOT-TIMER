@@ -115,6 +115,8 @@ bool savingVoice();             // writing a finished recording to flash
 void forgetVoice(uint32_t issueId);  // stop playing / recording / saving this note
 String lastCrash();             // why the timer last restarted, if it was an error ("" otherwise)
 bool playing();
+uint32_t playingId();
+String voiceStatus();  // what the last play did, or why it could not
 bool play(uint32_t issueId);
 void stopPlaying();
 String voicePath(uint32_t issueId);

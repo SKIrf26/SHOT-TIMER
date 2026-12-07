@@ -6,6 +6,7 @@
 #include <esp_core_dump.h>
 #include <esp_system.h>
 #include <algorithm>
+#include <math.h>
 #include <functional>
 #include <vector>
 
@@ -105,6 +106,21 @@ enum class VoiceState : uint8_t { IDLE, RECORDING, SAVING, PLAYING };
 static VoiceState vs = VoiceState::IDLE;
 static uint32_t voiceId = 0, recStart = 0;
 static File saveFile;
+
+static String status;     // last playback message for the screen
+static int rawPeakDb = -99;
+
+// Raises a note so its loudest part is near full scale (at most 30x): the mic is set up for gunshots, so speech
+// comes in quiet. Returns the peak before the boost in dBFS.
+static int normalise(int16_t *p, size_t n) {
+    int peak = 1;
+    for (size_t i = 0; i < n; i++) peak = std::max(peak, abs((int)p[i]));
+    int db = (int)lroundf(20.0f * log10f(peak / 32768.0f));
+    float g = std::min(28000.0f / peak, 30.0f);
+    if (g > 1.05f)
+        for (size_t i = 0; i < n; i++) p[i] = (int16_t)constrain((int32_t)lroundf(p[i] * g), -32767, 32767);
+    return db;
+}
 
 static bool ensurePcm() {
     if (!pcm) pcm = (int16_t *)heap_caps_malloc(MAX_SAMPLES * sizeof(int16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -250,6 +266,7 @@ void stopRecording() {
         vs = VoiceState::IDLE;
         return;
     }
+    rawPeakDb = normalise(pcm, pcmN);
     uint8_t h[44];
     wavHeader(h, pcmN * 2);
     saveFile.write(h, 44);
@@ -271,30 +288,46 @@ static void cancelVoice(uint32_t issueId) {
 
 bool playing() { return vs == VoiceState::PLAYING; }
 String lastCrash() { return crash; }
+String voiceStatus() { return status; }
+uint32_t playingId() { return vs == VoiceState::PLAYING ? voiceId : 0; }
+
+static bool fail(const char *why) {
+    status = why;
+    Serial.printf("voice: %s\n", why);
+    return false;
+}
 
 bool play(uint32_t issueId) {
     stopPlaying();
-    if (!ok || vs != VoiceState::IDLE || Timer::state().isActive() || !ensurePcm()) return false;
+    if (!ok) return fail("Can't play: the note storage isn't available.");
+    if (vs == VoiceState::RECORDING) return fail("Can't play while recording.");
+    if (vs == VoiceState::SAVING) return fail("Still saving the note. Try again in a moment.");
+    if (Timer::state().isActive()) return fail("Can't play while a string is running.");
+    if (!ensurePcm()) return fail("Can't play: not enough memory.");
     String path = voicePath(issueId);
-    if (!voiceCheck(path)) return false;
+    if (!voiceCheck(path)) return fail("Can't play: this note is damaged or missing.");
     File f = LittleFS.open(path, FILE_READ);
-    if (!f) return false;
+    if (!f) return fail("Can't play: the note won't open.");
     uint8_t h[44];
     f.read(h, 44);
     uint32_t rate = h[24] | h[25] << 8 | h[26] << 16 | (uint32_t)h[27] << 24;
-    size_t bytes = std::min((size_t)(f.size() - 44), MAX_SAMPLES * 2 * (rate == 16000 ? 2 : 1));
     if (rate == 16000) {  // a 1.4.0 note: read and halve the rate on the way in
         int16_t tmp[256];
         pcmN = 0;
         size_t got;
         while (pcmN < MAX_SAMPLES && (got = f.read((uint8_t *)tmp, sizeof tmp)) > 0)
             for (size_t i = 0; i + 1 < got / 2 && pcmN < MAX_SAMPLES; i += 2) pcm[pcmN++] = (tmp[i] + tmp[i + 1]) / 2;
-    } else pcmN = f.read((uint8_t *)pcm, std::min(bytes, MAX_SAMPLES * 2)) / 2;
+    } else pcmN = f.read((uint8_t *)pcm, std::min((size_t)(f.size() - 44), MAX_SAMPLES * 2)) / 2;
     f.close();
-    if (!pcmN || !Audio::startPlayback()) return false;
+    if (!pcmN) return fail("Can't play: the note is empty.");
+    int peak = normalise(pcm, pcmN);
+    if (!Audio::startPlayback()) return fail("Can't play: the speaker isn't ready (audio chip not found).");
     pcmPos = 0;
     voiceId = issueId;
     vs = VoiceState::PLAYING;
+    status = "Playing " + String((pcmN + Audio::VOICE_RATE / 2) / Audio::VOICE_RATE) + " s note (level " + String(peak) +
+             " dB" + (peak < -45 ? ", very quiet: the mic may not have picked it up" : "") + ")";
+    Serial.println("voice: " + status);
     return true;
 }
 

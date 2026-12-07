@@ -32,6 +32,7 @@ static volatile int64_t samplesRead = 0;
 // Voice notes (16 kHz): mic -> recBuf -> flash, flash -> playBuf -> speaker.
 static StreamBufferHandle_t recBuf = nullptr, playBuf = nullptr;
 static volatile bool recOn = false, playOn = false;
+static volatile float beepGain = 1.0f, voiceGain = 1.0f;
 static constexpr size_t VOICE_BUF_BYTES = 12 * 1024;  // 0.75 s each way at 8 kHz, in internal RAM
 
 // ------------------------------------------------------------------ math helpers
@@ -323,9 +324,9 @@ static void audioTask(void *) {
             if (voiceOn) {
                 if (vph == 0) vcur = vqI < vqN ? vq[vqI++] : 0;
                 vph = (vph + 1) % 6;
-                v = vcur;
+                v = (int32_t)(vcur * voiceGain);
             }
-            if (outStart >= 0 && s >= outStart && s < outStart + outLen) v = beepSample(s - outStart, outLen, outFreq);
+            if (outStart >= 0 && s >= outStart && s < outStart + outLen) v = (int32_t)(beepSample(s - outStart, outLen, outFreq) * beepGain);
             tx[2 * i] = v << 16;
             tx[2 * i + 1] = v << 16;
         }
@@ -458,12 +459,22 @@ void setMicGainDb(int db) {
     Board::writeReg(I2CAddr::ES8311, 0x14, 0x10 | code);
 }
 
-void setVolume(int percent) {
-    if (!codecReady) return;
+// The codec's DAC stays at 0 dB; the beeps and voice notes are scaled separately in the audio task, so each has its
+// own volume. 100% = full scale; each 1% below is 0.4 dB quieter (10% = -36 dB).
+static float percentToGain(int percent) {
     percent = constrain(percent, 0, 100);
-    // 100% = 0 dB (full-scale beep, no clipping); each 1% below is 0.4 dB quieter.
-    int reg = percent == 0 ? 0 : 0xBF - (int)((100 - percent) * 0.8f);
-    Board::writeReg(I2CAddr::ES8311, 0x32, (uint8_t)reg);
+    return percent == 0 ? 0.0f : powf(10.0f, -(100 - percent) * 0.4f / 20.0f);
+}
+static void codecFullScale() {
+    if (codecReady) Board::writeReg(I2CAddr::ES8311, 0x32, 0xBF);
+}
+void setVolume(int percent) {
+    codecFullScale();
+    beepGain = percentToGain(percent);
+}
+void setVoiceVolume(int percent) {
+    codecFullScale();
+    voiceGain = percentToGain(percent);
 }
 
 void setBeepTone(int freqHz, int startDurMs) {

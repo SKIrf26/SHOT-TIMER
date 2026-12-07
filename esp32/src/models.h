@@ -46,7 +46,8 @@ struct TimerSettings {
 
     // ESP32-only settings
     int micGainDb = 0;        // codec PGA gain: 0, 6, 12, 18, 24, 30
-    int beepVolume = 100;     // 0..100
+    int beepVolume = 100;     // 0..100, start and par beeps
+    int voiceVolume = 100;    // 0..100, voice-note playback
     int brightness = 100;     // 10..100
     bool longPressStop = true;
     bool introAnim = true;    // power-on intro animation

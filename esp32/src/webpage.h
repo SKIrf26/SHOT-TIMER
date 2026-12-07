@@ -307,7 +307,7 @@ const S=[['Mode & match',[['appMode','Mode','sel',MODES.map((m,i)=>[i,m])],['mat
 ['Shot detection',[['threshold','Sensitivity threshold','range','dB',-50,0,1,'Lower is more sensitive'],['micGain','Mic gain','sel',[[0,'0 dB'],[6,'6 dB'],[12,'12 dB'],[18,'18 dB'],[24,'24 dB'],[30,'30 dB']]],
  ['echo','Echo / recoil reject','num','ms',0,400,10],['echoLevel','Ignore quieter echoes','bool']]],
 ['Stopping',[['longStop','Hold to stop','bool'],['autoStop','Auto-stop after quiet','num','s (0 = off)',0,120,1],['maxShots','Stop after shots','num','0 = off',0,99,1]]],
-['Beep',[['volume','Volume','range','%',0,100,5],['beepFreq','Pitch','num','Hz',500,4000,100],['beepDur','Length','num','ms',100,1000,50]]],
+['Sound',[['volume','Beep volume (start and par beeps)','range','%',0,100,5],['voiceVol','Voice note volume','range','%',0,100,5],['beepFreq','Pitch','num','Hz',500,4000,100],['beepDur','Length','num','ms',100,1000,50]]],
 ['Display',[['outdoor','Outdoor theme','bool'],['intro','Intro animation at power-on','bool'],['brightness','Brightness','range','%',10,100,5]]]];
 let SET={};
 function loadSet(){fetch('/api/settings').then(r=>r.json()).then(s=>{SET=s;form()});

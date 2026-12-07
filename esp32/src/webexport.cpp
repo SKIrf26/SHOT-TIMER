@@ -221,6 +221,7 @@ static void handlePostSettings() {
     ns.fromJson(cur.as<JsonObjectConst>());
     ns.thresholdDb = constrain(ns.thresholdDb, -60.0f, 0.0f);
     ns.beepVolume = constrain(ns.beepVolume, 0, 100);
+    ns.voiceVolume = constrain(ns.voiceVolume, 0, 100);
     ns.brightness = constrain(ns.brightness, 10, 100);
     ns.beepFreqHz = constrain(ns.beepFreqHz, 300, 5000);
     ns.beepDurationMs = constrain(ns.beepDurationMs, 50, 2000);

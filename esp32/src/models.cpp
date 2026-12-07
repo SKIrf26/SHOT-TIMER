@@ -145,6 +145,7 @@ void TimerSettings::toJson(JsonObject o) const {
     o["outdoor"] = outdoorTheme;
     o["micGain"] = micGainDb;
     o["volume"] = beepVolume;
+    o["voiceVol"] = voiceVolume;
     o["brightness"] = brightness;
     o["longStop"] = longPressStop;
     o["intro"] = introAnim;
@@ -177,6 +178,7 @@ void TimerSettings::fromJson(JsonObjectConst o) {
     outdoorTheme = o["outdoor"] | d.outdoorTheme;
     micGainDb = o["micGain"] | d.micGainDb;
     beepVolume = o["volume"] | d.beepVolume;
+    voiceVolume = o["voiceVol"] | d.voiceVolume;
     brightness = o["brightness"] | d.brightness;
     longPressStop = o["longStop"] | d.longPressStop;
     introAnim = o["intro"] | d.introAnim;
