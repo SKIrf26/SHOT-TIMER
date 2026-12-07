@@ -144,6 +144,16 @@ td .s{color:var(--dim);font-size:11px}
 .big{font:700 22px/1 ui-monospace,Menlo,monospace}
 .q6{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}.q6 .btn{padding:9px 0;font-size:12px}
 .ckl{display:flex;align-items:center;gap:10px;padding:6px 0}
+#kitseg,#safeseg{display:none}
+#bar{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}#bar b{font-size:20px;letter-spacing:.02em}
+.hg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{position:relative;display:flex;align-items:center;gap:10px;background:var(--p1);border:1px solid var(--ln);border-radius:14px;padding:12px;color:var(--tx);text-align:left;font:inherit;cursor:pointer;min-width:0}
+.tile.big{grid-column:1/-1;padding:14px}
+.tile i{flex:none;width:38px;height:38px;border-radius:50%;background:var(--or);color:#111;display:grid;place-items:center}.tile i svg{width:20px;height:20px}
+.tile b{display:block;font-size:15px}.tile small{display:block;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile span{min-width:0}.tile em{position:absolute;top:6px;right:8px;background:var(--or);color:#111;font:800 11px/1 system-ui;font-style:normal;border-radius:10px;padding:4px 7px}
+.tile em.r{background:var(--rd);color:#fff}
+
 #safebody .frm input:not(.chk),#safebody .frm select,#scanbody .frm input,#scanbody .frm select,#scanbody textarea{width:100%;max-width:none}
 .frm{display:grid;gap:8px}.frm .r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kseg button{letter-spacing:.02em;padding:10px 2px;font-size:11px;white-space:nowrap}
@@ -159,7 +169,9 @@ td.n{white-space:nowrap}
 <header><div class="logo"></div><div class="brand">Stage Timer<small id="sub">Phone link</small></div>
 <div class="stat"><span>Battery</span><b id="bat" class="mono">--</b></div></header>
 <main>
-<section id="t-drills">
+<div id="bar" class="hide"><button class="ib" onclick="history.length>1?history.back():go('home')">&#8249;</button><b id="btitle"></b></div>
+<section id="t-home"><div id="homebody"></div></section>
+<section id="t-drills" class="hide">
 <div class="seg" id="kseg"><button data-k="pistol" class="on">Pistol</button><button data-k="rifle">Rifle</button></div>
 <div id="dlist"></div>
 </section>
@@ -189,12 +201,10 @@ td.n{white-space:nowrap}
 <div class="flash" id="lf"><div class="fc" id="fc"></div><div class="dots" id="dots"></div></div>
 <div class="lfoot"><button class="ib" id="lp">&#x2039;</button><a class="btn y" id="vid" target="_blank" rel="noopener" style="flex:1">&#9654; Videos</a><button class="ib" id="ln">&#x203A;</button></div></div>
 <nav id="nav">
-<button data-t="drills" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>Drills</button>
-<button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
-<button data-t="kit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 13h18"/></svg>Kit</button>
-<button data-t="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="17" rx="2"/><circle cx="12" cy="11.5" r="3.5"/><path d="M12 8v1M12 14v1M7 20v2M17 20v2"/></svg>Safe</button>
+<button data-t="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8M5 9v11h5v-6h4v6h5V9"/></svg>Home</button>
+<button data-t="drills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>Drills</button>
 <button data-t="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Scan</button>
-<button data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>History</button>
+<button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
 </nav>
 <div class="toast" id="toast"></div>
 <div class="modal" id="vm"><div class="sheet"><h3>Videos need your phone's internet</h3>
@@ -511,8 +521,34 @@ addEventListener('resize',()=>{if(W&&scv!='list')paint()});
 let LINK='ap',CRASH='';
 function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';CRASH=i.crash||'';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver;intro(i.intro)}).catch(()=>{})}
 info();setInterval(info,15000);
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
-['drills','set','kit','safe','scan','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=b.dataset.t));if(b.dataset.t=='scan'){if(scv=='list')scload();else scdraw()}if(b.dataset.t=='hist')hist();if(b.dataset.t=='kit')kload();if(b.dataset.t=='safe')sload();if(b.dataset.t=='set')loadSet();scrollTo(0,0)});
+// ---- navigation: a home screen laid out like the timer's, each tool on its own page
+const IC={target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',scan:'<path d="M3 8V5h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="4"/>',
+ clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',bag:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/>',
+ bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',wrench:'<path d="M14 7a4 4 0 1 0 3 3l4 4-3 3-4-4a4 4 0 0 1-3-3"/>',
+ safe:'<rect x="3" y="3" width="18" height="17" rx="2"/><circle cx="12" cy="11.5" r="3.5"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V4h12"/>',ammo:'<path d="M8 21V9l2-6 2 6v12zM14 21V9l2-6 2 6v12z"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
+const VIEWS={home:['home','Home'],drills:['drills','Drills'],scan:['scan','Shot Scan'],hist:['hist','History'],set:['set','Settings'],
+ fix:['kit','Fix later'],stock:['kit','Supplies & batteries'],pack:['kit','Pack list'],score:['kit','Scorecard'],gear:['kit','Gear profiles'],
+ maint:['safe','Maintenance'],inv:['safe','Inventory'],kits:['safe','Kits'],ammo:['safe','Ammo'],xls:['safe','Spreadsheets']};
+function tile(v,ic,t,sub,badge,cls){return `<button class="tile ${cls||''}" onclick="go('${v}')"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">${IC[ic]}</svg></i><span><b>${t}</b><small>${sub}</small></span>${badge?`<em class="${badge.r?'r':''}">${badge.n}</em>`:''}</button>`}
+function homeDraw(){const open=K?K.issues.filter(i=>!i.done).length:0,rest=K?K.restock.length:0,due=SF?SF.tasks.filter(t=>t.due!='ok').length:0,
+ dueR=SF?SF.tasks.some(t=>t.due=='due'):false,low=SF?SF.ammo.filter(a=>a.low>0&&a.count<=a.low).length:0,b=(n,r)=>n?{n,r}:null;
+ $('#homebody').innerHTML=`<h2 style="margin-top:4px">At the line</h2><div class="hg">${tile('drills','target','Drills','Pistol and rifle lessons',null,'big')}${tile('scan','scan','Shot Scan','Score a paper target',null,'big')}${tile('hist','clock','History','Strings and exports',null,'big')}</div>
+ <h2>Range kit</h2><div class="hg">${tile('fix','warn','Fix later','Gear problems',b(open))}${tile('score','list','Scorecard','Posted results')}${tile('pack','bag','Pack list','Pack, pack up')}${tile('stock','bolt','Supplies','Restock, charge',b(rest))}</div>
+ <h2>Gun safe</h2><div class="hg">${tile('inv','safe','Inventory','Firearms, gear')}${tile('kits','copy','Kits','Gun + gear')}${tile('ammo','ammo','Ammo','On hand',b(low))}${tile('maint','wrench','Service',"What's due",b(due,dueR))}</div>
+ <h2>Setup</h2><div class="hg">${tile('set','gear','Settings','Timer, mic, sound')}${tile('gear','user','Gear profiles','Pistol, rifle...')}${tile('xls','sheet','Spreadsheets','Safe exports (CSV)')}</div>`}
+function homeLoad(){homeDraw();Promise.all([fetch('/api/kit').then(r=>r.json()).then(k=>K=k).catch(()=>{}),fetch('/api/safe').then(r=>r.json()).then(k=>SF=k).catch(()=>{})]).then(()=>{if(cview=='home')homeDraw()})}
+let cview='home';
+function show2(v){if(!VIEWS[v])v='home';cview=v;const [sec,title]=VIEWS[v];['home','drills','set','kit','safe','scan','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=sec));
+ $('#bar').classList.toggle('hide',v=='home');$('#btitle').textContent=title;
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t==v||(v!='drills'&&v!='scan'&&v!='set'&&x.dataset.t=='home')));
+ if(v=='home')homeLoad();if(v=='scan'){if(scv=='list')scload();else scdraw()}if(v=='hist')hist();if(v=='set')loadSet();
+ if(sec=='kit'){kv=v;kload()}if(sec=='safe'){sv=v;sopen=sedit=0;sload()}scrollTo(0,0)}
+function go(v){if(v==cview)return show2(v);history.pushState({v},'','#'+v);show2(v)}
+addEventListener('popstate',e=>show2((e.state&&e.state.v)||location.hash.slice(1)||'home'));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+history.replaceState({v:location.hash.slice(1)||'home'},'');show2(location.hash.slice(1)||'home');
 // ---- drills
 let D=[],kind='pistol',cur=null,ci=0;
 fetch('/api/drills').then(r=>r.json()).then(d=>{D=d;list()});

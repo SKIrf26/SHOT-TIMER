@@ -55,10 +55,16 @@ Inside a section, the top bar has **Home**, the section button, **History**, **S
 Timers, tap the section button again to pick the shot timer, USPSA, IPSC or ISSF. The **BOOT** button starts and
 stops in every mode; on the home screen it opens the last section you used.
 
+### Phone app
+
+Its home screen is laid out like the timer's: **At the line** (Drills, Shot Scan, History), **Range kit**,
+**Gun safe** and **Setup** (Settings, Gear profiles, Spreadsheets). Tap a tile to open it, and the arrow at the top
+(or the phone's Back) to return. The bar at the bottom has Home, Drills, Scan and Settings.
+
 ### Range kit
 
 The home screen's **Range kit** tiles keep track of gear between trips. The data is in the timer's own flash, so it
-doesn't need an SD card. The phone app's **Kit** tab shows and edits all of it.
+doesn't need an SD card. The phone app's home screen has the same tiles and shows and edits all of it.
 
 - **Gear profile.** Pick one on the home screen (Pistol and Rifle to start; add more in the phone app). The pack list
   follows it and each flag records it.
@@ -76,7 +82,7 @@ doesn't need an SD card. The phone app's **Kit** tab shows and edits all of it.
 
 ### Shot Scan
 
-Score paper targets with your phone. In the phone app, open the **Scan** tab, pick the target (ISSF 10 m air
+Score paper targets with your phone. In the phone app, tap **Scan**, pick the target (ISSF 10 m air
 pistol, 10 m air rifle, 25 / 50 m pistol, 50 m rifle, or a bullseye with 1 inch rings) and the bullet size, then
 photograph the target straight on.
 
@@ -114,7 +120,7 @@ timer's internal flash (no SD card needed) and is also on the phone app's **Safe
   log it and restart the count.
 - **Spreadsheets**: Inventory and Service have **Export spreadsheets to SD card**, which saves
   `safe-inventory.csv`, `safe-ammo.csv`, `safe-kits.csv`, `safe-maintenance.csv` and `safe-log.csv` in
-  `/stagetimer`. The phone app's Safe tab, Export, downloads the same files.
+  `/stagetimer`. The phone app's **Spreadsheets** tile downloads the same files.
 
 ### Modes
 

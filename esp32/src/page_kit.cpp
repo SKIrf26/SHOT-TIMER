@@ -283,6 +283,14 @@ static void fill() {
                 lastId = 0;
                 lv_async_call([](void *) { closeOverlay(); }, nullptr);
             });
+            wide(k, LV_SYMBOL_TRASH "  Delete this flag", P.surface, P.error, [id] {
+                confirm("Delete this flag?", "Tapped the wrong thing? It will be gone from the timer and the phone app.",
+                        "Delete", [id] {
+                            lastId = 0;
+                            Kit::removeIssue(id);
+                            later();
+                        });
+            });
             return;
         }
         lastId = 0;
@@ -320,8 +328,44 @@ static void fill() {
         });
         lv_obj_set_size(b, 142, 48);
     }
-    wrapLabel(body, "One tap saves the flag against the stage above. See them all in Fix later on the home screen.",
-              &font_ui_12, P.onBgDim);
+    wrapLabel(body, "One tap saves the flag against the stage above.", &font_ui_12, P.onBgDim);
+
+    // The latest open flags, so a wrong one can be removed right here.
+    int shown = 0, open = 0;
+    for (auto &x : Kit::issues()) open += !x.done;
+    if (open) section(body, "Open flags");
+    for (auto &x : Kit::issues()) {
+        if (x.done) continue;
+        if (++shown > 5) break;
+        lv_obj_t *c = card(body);
+        lv_obj_set_style_pad_ver(c, 8, 0);
+        lv_obj_t *r = row(c);
+        lv_obj_t *col = column(r);
+        lv_obj_set_flex_grow(col, 1);
+        lv_obj_set_width(col, 0);
+        label(col, x.item.length() ? x.item.c_str() : "Issue", &font_ui_16, P.onBg);
+        String sub = x.stage;
+        String d = dateShort(x.at);
+        if (d.length()) sub += (sub.length() ? "  \xC2\xB7  " : "") + d;
+        if (x.text.length()) sub += (sub.length() ? "  \xC2\xB7  " : "") + x.text;
+        if (sub.length()) {
+            lv_obj_t *sl = label(col, sub.c_str(), &font_ui_12, P.onBgDim);
+            lv_label_set_long_mode(sl, LV_LABEL_LONG_DOT);
+            lv_obj_set_width(sl, LV_PCT(100));
+        }
+        uint32_t id = x.id;
+        String name = x.item;
+        lv_obj_t *db = button(r, LV_SYMBOL_TRASH " Delete", P.surfaceVar, P.error, &font_ui_14, [id, name] {
+            confirm("Delete this flag?", name.c_str(), "Delete", [id] {
+                Kit::removeIssue(id);
+                later();
+            });
+        });
+        lv_obj_set_size(db, 96, 40);
+    }
+    if (open > 5)
+        wide(body, (String("See all ") + open + " in Fix later").c_str(), P.surfaceVar, P.onBg,
+             [] { lv_async_call([](void *) { issues(); }, nullptr); });
 }
 }  // namespace Flag
 
@@ -386,13 +430,13 @@ static void fill() {
                               });
         lv_obj_set_height(fb, 40);
         lv_obj_set_flex_grow(fb, 1);
-        lv_obj_t *db = button(br, LV_SYMBOL_TRASH, P.surfaceVar, P.error, &font_ui_16, [id] {
+        lv_obj_t *db = button(br, LV_SYMBOL_TRASH " Delete", P.surfaceVar, P.error, &font_ui_14, [id] {
             confirm("Delete this flag?", "It will be gone from the timer and the phone app.", "Delete", [id] {
                 Kit::removeIssue(id);
                 later();
             });
         });
-        lv_obj_set_size(db, 52, 40);
+        lv_obj_set_size(db, 92, 40);
     }
     if (!any)
         wrapLabel(body, tab ? "Nothing fixed yet." : "No open items. Flag a problem with the " LV_SYMBOL_WARNING " button at the top of any timer screen.",
