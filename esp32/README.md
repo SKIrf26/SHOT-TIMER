@@ -47,8 +47,13 @@ esptool --chip esp32 --baud 921600 write_flash 0x0 StageTimer-ESP32-Touch-LCD-3.
 
 ## Using it
 
-The top bar has the **mode** button (tap it again to switch modes), **History**, **Settings** and the battery level.
-The **BOOT** button starts and stops in every mode.
+After power-on (and the intro) the **home screen** opens. It has big buttons for **Timers**, **Shots counted** and
+**Drills**, and small ones for **History**, **Settings** and **Phone** link. New sections are one line each in
+`HOME_ITEMS` in `src/ui.cpp`.
+
+Inside a section, the top bar has **Home**, the section button, **History**, **Settings** and the battery level. In
+Timers, tap the section button again to pick the shot timer, USPSA, IPSC or ISSF. The **BOOT** button starts and
+stops in every mode; on the home screen it opens the last section you used.
 
 ### Modes
 

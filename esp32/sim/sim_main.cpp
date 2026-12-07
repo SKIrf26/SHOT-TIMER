@@ -213,6 +213,11 @@ int main(int argc, char **argv) {
     pump(800);
     auto want = [&](const char *n) { return !only || strstr(n, only); };
 
+    // ---- home screen, then into the timer
+    if (want("home")) shot("00_home");
+    tapText("Timers");
+    pump(300);
+
     // ---- shot timer
     if (want("timer")) {
         shot("01_timer_idle");
