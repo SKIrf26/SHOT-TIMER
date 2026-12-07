@@ -11,6 +11,7 @@
 #include "drill_art.h"
 #include "kit.h"
 #include "safe.h"
+#include "logbook.h"
 #include "scan.h"
 #include <LittleFS.h>
 #include "drills.h"
@@ -297,6 +298,20 @@ static void handlePhotoGet() {
     f.close();
 }
 
+static void handleLog() {
+    JsonDocument d;
+    Logbook::toJson(d.to<JsonObject>());
+    sendJson(d);
+}
+
+static void handleLogOp() {
+    JsonDocument in;
+    if (!jsonBody(in)) return;
+    String err;
+    if (!Logbook::applyOp(in.as<JsonObjectConst>(), err)) return (void)server->send(400, "text/plain", err);
+    handleLog();
+}
+
 static void handleVoice() {
     String u = server->uri();  // /voice/123.wav
     uint32_t id = u.substring(7).toInt();
@@ -531,6 +546,9 @@ static void startServer() {
         uint32_t id = server->arg("id").toInt();
         sendCsv(("shot-scan-" + String(id) + ".csv").c_str(), Scan::holesCsv(id));
     });
+    server->on("/api/log", HTTP_GET, handleLog);
+    server->on("/api/log", HTTP_POST, handleLogOp);
+    server->on("/logbook.csv", HTTP_GET, [] { sendCsv("logbook.csv", Logbook::csv()); });
     server->on("/api/safe", HTTP_GET, handleSafe);
     server->on("/api/safe", HTTP_POST, handleSafeOp);
     server->on("/safe.csv", HTTP_GET, [] {

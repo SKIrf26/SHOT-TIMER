@@ -84,4 +84,6 @@ void safeKits();         // firearm + accessories + ammo kits, and which one cou
 void safeAmmo();         // ammo stock
 void safeMaintenance();  // maintenance dashboard
 void shotScan();         // scored paper targets from the phone app
+void saveSession(const ShotString &s);  // logbook entry for a string: score, kit, note
+void logbook();          // saved sessions
 }  // namespace KitUI

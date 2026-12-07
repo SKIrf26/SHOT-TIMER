@@ -9,6 +9,7 @@
 #include "board.h"
 #include "kit.h"
 #include "safe.h"
+#include "logbook.h"
 #include "scan.h"
 #include "storage.h"
 #include "timer.h"
@@ -79,6 +80,7 @@ void setup() {
     Kit::begin();
     Safe::begin();
     Scan::begin();
+    Logbook::begin();
 
     Audio::begin();
 
@@ -111,6 +113,7 @@ void loop() {
     WebExport::loop();
     Kit::loop();
     Safe::loop();
+    Logbook::loop();
     UI::tick();
 
     // BOOT button: start / stop

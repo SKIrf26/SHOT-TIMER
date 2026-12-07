@@ -189,6 +189,7 @@ td.n{white-space:nowrap}
 <section id="t-safe" class="hide">
 <div class="seg kseg" id="safeseg"><button data-v="maint" class="on">Service</button><button data-v="inv">Inventory</button><button data-v="kits">Kits</button><button data-v="ammo">Ammo</button><button data-v="xls">Export</button></div>
 <div id="safebody"><p class="note">Loading...</p></div></section>
+<section id="t-log" class="hide"><div id="logbody"></div></section>
 <section id="t-scan" class="hide"><div id="scanbody"><p class="note">Loading...</p></div></section>
 <section id="t-hist" class="hide">
 <h2>Export</h2><div class="grid2">
@@ -521,6 +522,21 @@ addEventListener('resize',()=>{if(W&&scv!='list')paint()});
 let LINK='ap',CRASH='';
 function info(){fetch('/api/info').then(r=>r.json()).then(i=>{LINK=i.link||'ap';CRASH=i.crash||'';$('#bat').textContent=i.battery>=0?i.battery+'%':'USB';$('#sub').textContent=i.ssid+' · v'+i.ver;intro(i.intro)}).catch(()=>{})}
 info();setInterval(info,15000);
+// ---- logbook: sessions saved from the timer's results
+let LG=null,ledit=0;
+function lload(){return fetch('/api/log').then(r=>r.json()).then(k=>{LG=k;ldraw()}).catch(()=>{})}
+function lop(o){return fetch('/api/log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)})
+ .then(r=>{if(!r.ok)return r.text().then(t=>{throw t});return r.json()}).then(k=>{LG=k;ledit=0;ldraw();toast('Saved.')}).catch(e=>toast(typeof e=='string'?e:'Not saved',1))}
+function ldraw(){const B=$('#logbody');if(!LG){B.innerHTML='<p class="note">Loading...</p>';return}const L=LG.entries;let h='';
+ if(!L.length)h='<p class="note">No sessions yet. After a string, tap <b>Session</b> on the timer screen to save it with a score, the kit you used and a note.</p>';
+ else{const sc=L.filter(e=>e.score!=null);h+=`<p class="note">${L.length} sessions${sc.length?' · best score '+Math.max(...sc.map(e=>e.score))+' · average '+(sc.reduce((a,e)=>a+e.score,0)/sc.length).toFixed(1):''}</p>`;
+  h+=L.map(e=>`<div class="ki"><div class="t" onclick="ledit=ledit==${e.id}?0:${e.id};ldraw()" style="cursor:pointer"><span style="flex:1">${esc(e.what)}<div class="s" style="font-weight:400">${[dshort(e.at),e.mode,e.shots+' shots',e.shots?'first '+e.first.toFixed(2)+' s':''].filter(x=>x).map(esc).join(' · ')}</div></span>
+  <span class="big">${e.time.toFixed(2)}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${e.score!=null?`<span class="tg o" style="margin:0">${e.score} pts</span>`:''}${e.kitName?`<span class="tg" style="margin:0">${esc(e.kitName)}</span>`:''}</div>
+  ${e.note?`<div style="margin-top:6px">${esc(e.note)}</div>`:''}
+  ${ledit==e.id?`<div class="frm" style="margin-top:10px"><div class="r2"><input type="number" step="any" id="ls" placeholder="Score" value="${e.score!=null?e.score:''}"><select id="lk"><option value="0">No kit</option>${LG.kits.map(k=>`<option value="${k.id}"${k.id==e.kit?' selected':''}>${esc(k.name)}</option>`).join('')}</select></div>
+  <textarea id="ln" rows="2" placeholder="Note">${esc(e.note)}</textarea><div class="r2"><button class="btn" onclick="const s=$('#ls').value;lop({op:'log.set',id:${e.id},...(s===''?{clearScore:true}:{score:+s}),kit:+$('#lk').value,note:$('#ln').value})">Save</button>
+  <button class="btn g" onclick="if(confirm('Delete this entry? The string stays in History.'))lop({op:'log.del',id:${e.id}})">Delete</button></div><p class="note" style="margin:0">Changing the kit moves this string's rounds to the new kit.</p></div>`:''}</div>`).join('')}
+ h+=`<a class="btn g w" style="margin-top:12px" href="/logbook.csv">Logbook (CSV)</a><p class="note">The timer also keeps logbook.csv up to date on its SD card.</p>`;B.innerHTML=h}
 // ---- navigation: a home screen laid out like the timer's, each tool on its own page
 const IC={target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',scan:'<path d="M3 8V5h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><circle cx="12" cy="12" r="4"/>',
  clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',bag:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/>',
@@ -528,22 +544,22 @@ const IC={target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>
  safe:'<rect x="3" y="3" width="18" height="17" rx="2"/><circle cx="12" cy="11.5" r="3.5"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V4h12"/>',ammo:'<path d="M8 21V9l2-6 2 6v12zM14 21V9l2-6 2 6v12z"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
-const VIEWS={home:['home','Home'],drills:['drills','Drills'],scan:['scan','Shot Scan'],hist:['hist','History'],set:['set','Settings'],
+const VIEWS={home:['home','Home'],drills:['drills','Drills'],scan:['scan','Shot Scan'],hist:['hist','History'],log:['log','Logbook'],set:['set','Settings'],
  fix:['kit','Fix later'],stock:['kit','Supplies & batteries'],pack:['kit','Pack list'],score:['kit','Scorecard'],gear:['kit','Gear profiles'],
  maint:['safe','Maintenance'],inv:['safe','Inventory'],kits:['safe','Kits'],ammo:['safe','Ammo'],xls:['safe','Spreadsheets']};
 function tile(v,ic,t,sub,badge,cls){return `<button class="tile ${cls||''}" onclick="go('${v}')"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">${IC[ic]}</svg></i><span><b>${t}</b><small>${sub}</small></span>${badge?`<em class="${badge.r?'r':''}">${badge.n}</em>`:''}</button>`}
 function homeDraw(){const open=K?K.issues.filter(i=>!i.done).length:0,rest=K?K.restock.length:0,due=SF?SF.tasks.filter(t=>t.due!='ok').length:0,
  dueR=SF?SF.tasks.some(t=>t.due=='due'):false,low=SF?SF.ammo.filter(a=>a.low>0&&a.count<=a.low).length:0,b=(n,r)=>n?{n,r}:null;
- $('#homebody').innerHTML=`<h2 style="margin-top:4px">At the line</h2><div class="hg">${tile('drills','target','Drills','Pistol and rifle lessons',null,'big')}${tile('scan','scan','Shot Scan','Score a paper target',null,'big')}${tile('hist','clock','History','Strings and exports',null,'big')}</div>
+ $('#homebody').innerHTML=`<h2 style="margin-top:4px">At the line</h2><div class="hg">${tile('drills','target','Drills','Pistol and rifle lessons',null,'big')}${tile('scan','scan','Shot Scan','Score a paper target',null,'big')}${tile('log','list','Logbook','Sessions: score, kit, notes',null,'big')}${tile('hist','clock','History','Strings and exports',null,'big')}</div>
  <h2>Range kit</h2><div class="hg">${tile('fix','warn','Fix later','Gear problems',b(open))}${tile('score','list','Scorecard','Posted results')}${tile('pack','bag','Pack list','Pack, pack up')}${tile('stock','bolt','Supplies','Restock, charge',b(rest))}</div>
  <h2>Gun safe</h2><div class="hg">${tile('inv','safe','Inventory','Firearms, gear')}${tile('kits','copy','Kits','Gun + gear')}${tile('ammo','ammo','Ammo','On hand',b(low))}${tile('maint','wrench','Service',"What's due",b(due,dueR))}</div>
  <h2>Setup</h2><div class="hg">${tile('set','gear','Settings','Timer, mic, sound')}${tile('gear','user','Gear profiles','Pistol, rifle...')}${tile('xls','sheet','Spreadsheets','Safe exports (CSV)')}</div>`}
 function homeLoad(){homeDraw();Promise.all([fetch('/api/kit').then(r=>r.json()).then(k=>K=k).catch(()=>{}),fetch('/api/safe').then(r=>r.json()).then(k=>SF=k).catch(()=>{})]).then(()=>{if(cview=='home')homeDraw()})}
 let cview='home';
-function show2(v){if(!VIEWS[v])v='home';cview=v;const [sec,title]=VIEWS[v];['home','drills','set','kit','safe','scan','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=sec));
+function show2(v){if(!VIEWS[v])v='home';cview=v;const [sec,title]=VIEWS[v];['home','drills','set','kit','safe','scan','log','hist'].forEach(t=>$('#t-'+t).classList.toggle('hide',t!=sec));
  $('#bar').classList.toggle('hide',v=='home');$('#btitle').textContent=title;
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t==v||(v!='drills'&&v!='scan'&&v!='set'&&x.dataset.t=='home')));
- if(v=='home')homeLoad();if(v=='scan'){if(scv=='list')scload();else scdraw()}if(v=='hist')hist();if(v=='set')loadSet();
+ if(v=='home')homeLoad();if(v=='scan'){if(scv=='list')scload();else scdraw()}if(v=='hist')hist();if(v=='log')lload();if(v=='set')loadSet();
  if(sec=='kit'){kv=v;kload()}if(sec=='safe'){sv=v;sopen=sedit=0;sload()}scrollTo(0,0)}
 function go(v){if(v==cview)return show2(v);history.pushState({v},'','#'+v);show2(v)}
 addEventListener('popstate',e=>show2((e.state&&e.state.v)||location.hash.slice(1)||'home'));

@@ -1,6 +1,7 @@
 // Range kit screens: Fix later, Supplies & batteries, Pack list, Scorecard and the gear profile picker.
 // Each is a full-screen overlay that redraws itself when the data changes (also from the phone app).
 #include "kit.h"
+#include "logbook.h"
 #include "scan.h"
 #include "storage.h"
 #include "timer.h"
@@ -20,7 +21,7 @@ static void (*fillFn)() = nullptr;
 static lv_timer_t *poll = nullptr;
 static uint32_t shownVer = 0;
 
-static uint32_t dataVersion() { return Kit::version() + Safe::version() + Scan::version(); }
+static uint32_t dataVersion() { return Kit::version() + Safe::version() + Scan::version() + Logbook::version(); }
 
 static void stopPoll() {
     if (poll) lv_timer_delete(poll);
@@ -1683,5 +1684,143 @@ static void openList() { openPage("Shot Scan", fillList); }
 }  // namespace ScanUI
 
 void shotScan() { ScanUI::openList(); }
+
+// ------------------------------------------------------------------ logbook (save session)
+
+namespace LogUI {
+static Logbook::Entry fe;
+static String fScore, fNote;
+static void (*formBack)() = nullptr;
+static void openList();
+
+static String secs(float s) { return String(s, 2) + " s"; }
+
+static void kitSheet() {
+    lv_obj_t *s = openSheet("Equipment kit");
+    wrapLabel(s, "The string's rounds go to this kit's firearm, accessories and ammo.", &font_ui_14, P.onBgDim);
+    for (auto &k : Safe::kits()) {
+        bool on = k.id == fe.kit;
+        uint32_t id = k.id;
+        sheetButton(s, (String(on ? LV_SYMBOL_OK "  " : "") + k.name).c_str(), on ? P.primary : P.surfaceVar,
+                    on ? P.onPrimary : P.onBg, [id] {
+                        fe.kit = id;
+                        refill();
+                    });
+    }
+    sheetButton(s, fe.kit ? "No kit" : LV_SYMBOL_OK "  No kit", P.surfaceVar, P.onBg, [] {
+        fe.kit = 0;
+        refill();
+    });
+    if (Safe::kits().empty()) wrapLabel(s, "Make kits in Gun safe, Kits on the home screen.", &font_ui_12, P.onBgDim);
+}
+
+static void fillForm() {
+    // What the timer filled in
+    lv_obj_t *c = card(body);
+    String head = dateShort(fe.at);
+    head += (head.length() ? "  \xC2\xB7  " : "") + fe.mode;
+    label(c, head.c_str(), &font_ui_14, P.onBgDim);
+    label(c, fe.what.c_str(), &font_ui_20, P.onBg);
+    lv_obj_t *r = row(c);
+    lv_obj_t *t = label(r, Fmt::t(fe.time).c_str(), &font_mono_26, P.onBg);
+    lv_obj_set_flex_grow(t, 1);
+    String sub = String(fe.shots) + (fe.shots == 1 ? " shot" : " shots");
+    if (fe.shots) sub += "  \xC2\xB7  first " + secs(fe.first);
+    label(r, sub.c_str(), &font_ui_14, P.onBgDim);
+
+    label(body, "Score", &font_ui_14, P.onBgDim);
+    textField(body, "Points, e.g. 95", fScore, true, [](const char *x) { fScore = x; });
+    const Safe::SafeKit *k = Safe::kit(fe.kit);
+    lv_obj_t *kc = tapCard(body, kitSheet);
+    label(kc, "Equipment kit", &font_ui_14, P.onBgDim);
+    lv_obj_t *kr = row(kc);
+    lv_obj_t *kt = label(kr, k ? k->name.c_str() : (fe.kitName.length() && fe.kit ? fe.kitName.c_str() : "None"),
+                         &font_ui_16, k ? P.onBg : P.onBgDim);
+    lv_obj_set_flex_grow(kt, 1);
+    label(kr, LV_SYMBOL_DOWN, &font_ui_14, P.onBgDim);
+    if (k) {
+        String ks = Safe::kitSummary(*k);
+        if (ks.length()) wrapLabel(kc, ks.c_str(), &font_ui_12, P.onBgDim);
+    }
+    noTaps(kc);
+    label(body, "Note", &font_ui_14, P.onBgDim);
+    textField(body, "How did it go?", fNote, false, [](const char *x) { fNote = x; });
+    wide(body, LV_SYMBOL_SAVE "  Save to the logbook", P.primary, P.onPrimary, [] {
+        hideKeyboard();
+        String v = fScore;
+        v.trim();
+        v.replace(',', '.');
+        fe.hasScore = v.length() > 0;
+        fe.score = v.toFloat();
+        fe.note = fNote;
+        bool isNew = !fe.id;
+        fe.id = Logbook::save(fe);
+        toast(isNew ? "Saved to the logbook." : "Saved.");
+        lv_async_call([](void *) { closeOverlay(); }, nullptr);
+    });
+    if (fe.id)
+        wide(body, LV_SYMBOL_TRASH "  Delete entry", P.surface, P.error, [] {
+            confirm("Delete this entry?", "The string stays in History. Rounds stay with the kit.", "Delete", [] {
+                Logbook::remove(fe.id);
+                lv_async_call([](void *) { closeOverlay(); }, nullptr);
+            });
+        });
+    wrapLabel(body, "Also on the phone, and in logbook.csv on the SD card.", &font_ui_12, P.onBgDim);
+}
+
+static void openForm(const Logbook::Entry &e, void (*back)()) {
+    fe = e;
+    fScore = e.hasScore ? Fmt::num(e.score) : "";
+    fNote = e.note;
+    formBack = back;
+    openPage(e.id ? "Logbook entry" : "Save session", fillForm, nullptr, back);
+}
+
+static void fillList() {
+    const auto &L = Logbook::entries();
+    if (L.empty()) {
+        wrapLabel(body, "No sessions yet. After a string, tap Session on the timer screen to save it here with a score, "
+                        "the kit you used and a note.",
+                  &font_ui_16, P.onBgDim);
+        return;
+    }
+    int n = 0;
+    for (auto &e : L) {
+        if (++n > 100) break;
+        uint32_t id = e.id;
+        lv_obj_t *c = tapCard(body, [id] {
+            if (const Logbook::Entry *x = Logbook::get(id)) openForm(*x, openList);
+        });
+        lv_obj_set_style_pad_ver(c, 10, 0);
+        lv_obj_t *r = row(c);
+        lv_obj_t *t = label(r, e.what.c_str(), &font_ui_20, P.onBg);
+        lv_obj_set_flex_grow(t, 1);
+        lv_obj_set_width(t, 0);
+        lv_label_set_long_mode(t, LV_LABEL_LONG_DOT);
+        label(r, Fmt::t(e.time).c_str(), &font_mono_26, P.onBg);
+        String sub = dateShort(e.at);
+        sub += (sub.length() ? "  \xC2\xB7  " : "") + String(e.shots) + " shots";
+        if (e.hasScore) sub += "  \xC2\xB7  " + Fmt::num(e.score) + " pts";
+        label(c, sub.c_str(), &font_ui_14, P.onBgDim);
+        if (e.kitName.length()) chip(c, e.kitName.c_str(), P.surfaceVar, P.onBg);
+        if (e.note.length()) {
+            lv_obj_t *nl = label(c, e.note.c_str(), &font_ui_14, P.onBg);
+            lv_label_set_long_mode(nl, LV_LABEL_LONG_DOT);
+            lv_obj_set_width(nl, LV_PCT(100));
+        }
+        noTaps(c);
+    }
+    wide(body, LV_SYMBOL_SD_CARD "  Save logbook.csv to SD card", P.surfaceVar, P.onBg, [] {
+        toast(Storage::writeExport("logbook.csv", Logbook::csv()) ? "Saved /stagetimer/logbook.csv" : "No SD card.");
+    });
+}
+static void openList() { openPage("Logbook", fillList); }
+}  // namespace LogUI
+
+void saveSession(const ShotString &s) {
+    if (const Logbook::Entry *e = Logbook::forString(s.id)) LogUI::openForm(*e, nullptr);
+    else LogUI::openForm(Logbook::draft(s), nullptr);
+}
+void logbook() { LogUI::openList(); }
 
 }  // namespace KitUI

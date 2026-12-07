@@ -116,6 +116,9 @@ void removeLog(uint32_t id);
 // Round counting from the timer: live-fire strings and the shot counter.
 void countString(const ShotString &s);
 void countShots(int n);
+uint32_t countedKitFor(const String &stringId);  // the kit a recent string's rounds went to (0: none)
+// Moves rounds between kits (firearm, accessories, ammo). 0 as from: only add; 0 as to: only take off.
+void moveRounds(uint32_t fromKit, uint32_t toKit, int n);
 
 // Spreadsheets (CSV): "inventory", "ammo", "kits", "maintenance", "log".
 String csv(const String &which);

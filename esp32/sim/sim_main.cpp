@@ -7,6 +7,7 @@
 
 #include "sim.h"
 #include "board.h"
+#include "logbook.h"
 #include "storage.h"
 #include "ui.h"
 #include "ui_pages.h"
@@ -477,6 +478,35 @@ int main(int argc, char **argv) {
         tapText("Stage 2");
         pump(200);
         shot("58_kit_score_edit");
+        UI::closeOverlay();
+        pump(200);
+    }
+    if (want("log")) {
+        resetTimer();
+        ShotString x;
+        x.id = "logdemo";
+        x.createdAt = Board::nowMs();
+        x.stageName = "Bill Drill";
+        x.discipline = "timer";
+        x.number = 42;
+        for (float t : {1.21f, 1.48f, 1.73f, 1.99f, 2.24f, 2.51f}) {
+            Shot sh;
+            sh.timeSec = t;
+            x.shots.push_back(sh);
+        }
+        Storage::save(x);
+        KitUI::saveSession(x);
+        pump(200);
+        shot("90_log_save");
+        Logbook::Entry e = Logbook::draft(x);
+        e.hasScore = true;
+        e.score = 58;
+        e.note = "Clean draw, last two pulled low.";
+        Logbook::save(e);
+        UI::closeOverlay();
+        KitUI::logbook();
+        pump(200);
+        shot("91_log_list");
         UI::closeOverlay();
         pump(200);
     }

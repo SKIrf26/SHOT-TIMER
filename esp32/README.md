@@ -57,7 +57,7 @@ stops in every mode; on the home screen it opens the last section you used.
 
 ### Phone app
 
-Its home screen is laid out like the timer's: **At the line** (Drills, Shot Scan, History), **Range kit**,
+Its home screen is laid out like the timer's: **At the line** (Drills, Shot Scan, Logbook, History), **Range kit**,
 **Gun safe** and **Setup** (Settings, Gear profiles, Spreadsheets). Tap a tile to open it, and the arrow at the top
 (or the phone's Back) to return. The bar at the bottom has Home, Drills, Scan and Settings.
 
@@ -79,6 +79,18 @@ doesn't need an SD card. The phone app's home screen has the same tiles and show
 - **Scorecard.** Strings with a match name (USPSA, IPSC and ISSF modes) are grouped by match. Tap a stage to enter
   the posted hit factor, points and place, or mark it score pending. Export it as CSV to the SD card or from the
   phone app.
+
+### Logbook (Save session)
+
+After a string, the timer screen shows **Review** and **Save session**. Save session opens a logbook entry with the
+date, the stage or drill, the elapsed time, shots and first shot already filled in. Type a score, pick the
+equipment kit (it starts on the kit you're counting rounds for) and add a note, then **Save to the logbook**.
+Pick a different kit and the string's rounds move to that kit's firearm, accessories and ammo, so nothing is
+counted twice.
+
+**Logbook** on the home screen lists the sessions; tap one to change it or delete it. The phone app's **Logbook**
+tile shows the same entries and can edit them, and downloads `logbook.csv`. The timer also keeps
+`/stagetimer/logbook.csv` up to date on the SD card after every change.
 
 ### Shot Scan
 

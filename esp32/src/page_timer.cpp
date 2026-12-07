@@ -109,9 +109,18 @@ void build(lv_obj_t *pg) {
         if (Timer::state().phase == Phase::RUNNING) startOrStop(true);
     });
     bool practical = S().appMode == AppMode::USPSA || S().appMode == AppMode::IPSC;
-    tReview = button(bottom, practical ? "Score" : "Review", P.surfaceVar, P.onBg, &font_ui_20,
-                     [] { Review::open(Timer::lastString()); });
-    lv_obj_set_size(tReview, 104, 72);
+    // After a string: review it, or save it as a session in the logbook (score, kit, note).
+    tReview = plain(bottom);
+    lv_obj_set_size(tReview, 112, 72);
+    lv_obj_set_flex_flow(tReview, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(tReview, 4, 0);
+    lv_obj_t *rv = button(tReview, practical ? "Score" : "Review", P.surfaceVar, P.onBg, &font_ui_16,
+                          [] { Review::open(Timer::lastString()); });
+    lv_obj_set_size(rv, LV_PCT(100), 34);
+    lv_obj_t *sv = button(tReview, "Save session", P.primary, P.onPrimary, &font_ui_14, [] {
+        if (!Storage::strings().empty()) KitUI::saveSession(Storage::strings().front());
+    });
+    lv_obj_set_size(sv, LV_PCT(100), 34);
     lv_obj_add_flag(tReview, LV_OBJ_FLAG_HIDDEN);
 
     shownVersion = shownShotsVersion = shownSettings = 0xFFFFFFFF;

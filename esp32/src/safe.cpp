@@ -413,9 +413,9 @@ void removeLog(uint32_t id) {
 
 // ------------------------------------------------------------------ round counting
 
-void countShots(int n) {
-    const SafeKit *k = kit(activeKit());
-    if (!k || n <= 0) return;
+static void applyKit(uint32_t kitId, int n) {  // n < 0 takes rounds back off
+    const SafeKit *k = kit(kitId);
+    if (!k || !n) return;
     addRounds(k->firearm, n);
     for (uint32_t id : k->items)
         if (const Item *i = item(id))
@@ -423,10 +423,36 @@ void countShots(int n) {
     if (k->ammo) adjustAmmo(k->ammo, -n);
 }
 
+void countShots(int n) {
+    if (n > 0) applyKit(activeKit(), n);
+}
+
+// Which kit the last few strings were counted against, so Save session can move them to another kit.
+struct Counted {
+    String sid;
+    uint32_t kit;
+};
+static Counted recent[16];
+static int recentAt = 0;
+
 void countString(const ShotString &s) {
     // Dry-fire drills switch the mic to the dry-fire profile: those shots are not rounds.
-    if (Timer::micProfile() != Timer::MicProfile::LIVE) return;
+    if (Timer::micProfile() != Timer::MicProfile::LIVE || !activeKit() || s.shots.empty()) return;
     countShots((int)s.shots.size());
+    recent[recentAt] = {s.id, activeKit()};
+    recentAt = (recentAt + 1) % 16;
+}
+
+uint32_t countedKitFor(const String &sid) {
+    for (auto &r : recent)
+        if (r.sid.length() && r.sid == sid) return kit(r.kit) ? r.kit : 0;
+    return 0;
+}
+
+void moveRounds(uint32_t from, uint32_t to, int n) {
+    if (from == to || n <= 0) return;
+    applyKit(from, -n);
+    applyKit(to, n);
 }
 
 // ------------------------------------------------------------------ spreadsheets
