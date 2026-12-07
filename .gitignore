@@ -9,3 +9,4 @@ captures/
 
 # ESP32 firmware build output
 esp32/.pio/
+esp32/src/webpage_gz.h

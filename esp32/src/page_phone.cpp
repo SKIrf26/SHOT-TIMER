@@ -54,7 +54,11 @@ static void fill() {
     switch (st) {
         case Link::OFF:
         case Link::FAILED: {
-            if (st == Link::FAILED) {
+            if (st == Link::FAILED && WebExport::apStartFailed()) {
+                String t = "The timer's Wi-Fi didn't start (" + String(WebExport::freeRamKb()) +
+                           " KB memory free). Restart the timer and try again.";
+                wrapLabel(body, t.c_str(), &font_ui_16, P.error);
+            } else if (st == Link::FAILED) {
                 String t = "Couldn't join " + WebExport::ssid() +
                            ". Check that the phone's hotspot is on and the name and password are right.";
                 wrapLabel(body, t.c_str(), &font_ui_16, P.error);
@@ -118,6 +122,8 @@ static void fill() {
             wrapLabel(body, t.c_str(), &font_ui_14, P.onBg);
             wrapLabel(body, "No internet on this Wi-Fi: for videos, use your phone's hotspot instead.", &font_ui_14,
                       P.onBgDim);
+            wrapLabel(body, "If the page doesn't load: turn off mobile data on the phone, then open the address above.",
+                      &font_ui_14, P.onBgDim);
             wideButton("Turn off phone link", P.surfaceVar, P.onBg, [] {
                 WebExport::stop();
                 later();

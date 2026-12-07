@@ -4,8 +4,12 @@
 
 #define LV_COLOR_DEPTH 16
 
-/* Use the C library allocator so big buffers can land in PSRAM. */
+/* Screens live in PSRAM (src/lv_mem_psram.c) so the internal RAM stays free for Wi-Fi. */
+#ifdef SIM
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB
+#else
+#define LV_USE_STDLIB_MALLOC LV_STDLIB_CUSTOM
+#endif
 #define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 

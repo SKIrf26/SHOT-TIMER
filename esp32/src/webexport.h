@@ -7,6 +7,8 @@
 namespace WebExport {
 enum class Link : uint8_t { OFF, AP, JOINING, JOINED, FAILED };
 void start();                                          // timer's own hotspot
+bool apStartFailed();                                  // the last start() could not bring the Wi-Fi up
+uint32_t freeRamKb();                                  // internal RAM left (Wi-Fi needs it)
 void join(const String &ssid, const String &pass);     // join the phone's hotspot
 void stop();
 bool running();  // anything but OFF

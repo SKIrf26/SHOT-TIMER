@@ -169,6 +169,8 @@ String ssid() { return L == Link::AP ? "StageTimer-3F2A" : "Ski's iPhone"; }
 String password() { return "shottimer"; }
 String url() { return L == Link::AP ? "http://192.168.4.1" : "http://172.20.10.4"; }
 uint32_t clockSyncCount() { return 0; }
+bool apStartFailed() { return false; }
+uint32_t freeRamKb() { return 80; }
 }  // namespace WebExport
 
 extern "C" char *itoa(int v, char *s, int radix) { return ltoa(v, s, radix); }

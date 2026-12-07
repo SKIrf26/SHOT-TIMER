@@ -4,6 +4,7 @@
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
+#include <esp_heap_caps.h>
 #include <WiFi.h>
 
 #include "board.h"
@@ -17,6 +18,7 @@
 #include "timer.h"
 #include "ui_common.h"
 #include "webpage.h"
+#include "webpage_gz.h"
 
 namespace WebExport {
 
@@ -27,6 +29,9 @@ static Link state = Link::OFF;
 static String apName;
 static const char *AP_PASS = "shottimer";
 static uint32_t syncs = 0;
+static bool apFailed = false;  // the timer's own Wi-Fi did not start
+bool apStartFailed() { return apFailed; }
+uint32_t freeRamKb() { return heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024; }
 
 class StringPrint : public Print {
    public:
@@ -127,7 +132,10 @@ static void sendJson(JsonDocument &doc, int code = 200) {
 
 static void handleApp() {
     server->sendHeader("Cache-Control", "no-store");
-    server->send_P(200, "text/html", WEB_PAGE);
+    if (server->header("Accept-Encoding").indexOf("gzip") >= 0) {
+        server->sendHeader("Content-Encoding", "gzip");
+        server->send_P(200, "text/html", (const char *)WEB_PAGE_GZ, WEB_PAGE_GZ_LEN);
+    } else server->send_P(200, "text/html", WEB_PAGE);
 }
 
 static void handleInfo() {
@@ -135,6 +143,8 @@ static void handleInfo() {
     d["ssid"] = ssid();
     d["link"] = state == Link::AP ? "ap" : "phone";
     d["ver"] = STAGETIMER_VERSION;
+    d["ram"] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);       // for troubleshooting the phone link
+    d["ramMin"] = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
     d["battery"] = Board::battery().percent;
     d["active"] = Timer::state().isActive();
     d["mode"] = appModeKey(UI::S().appMode);
@@ -466,6 +476,8 @@ static uint32_t joinStarted = 0;
 
 static void startServer() {
     server = new WebServer(80);
+    static const char *hdrs[] = {"Accept-Encoding"};
+    server->collectHeaders(hdrs, 1);
     server->on("/", HTTP_GET, handleApp);
     server->on("/history", HTTP_GET, handleHistoryPage);
     server->on("/api/info", HTTP_GET, handleInfo);
@@ -562,7 +574,13 @@ void start() {
     char name[32];
     snprintf(name, sizeof name, "StageTimer-%02X%02X", mac[4], mac[5]);
     apName = name;
-    WiFi.softAP(apName.c_str(), AP_PASS);
+    if (!WiFi.softAP(apName.c_str(), AP_PASS)) {  // usually out of internal memory
+        WiFi.mode(WIFI_OFF);
+        state = Link::FAILED;
+        apFailed = true;
+        return;
+    }
+    apFailed = false;
     dns = new DNSServer();
     dns->setErrorReplyCode(DNSReplyCode::NoError);
     dns->start(53, "*", WiFi.softAPIP());
@@ -573,6 +591,7 @@ void start() {
 
 void join(const String &ss, const String &pw) {
     if (state != Link::OFF) stop();
+    apFailed = false;
     joinSsid = ss;
     WiFi.mode(WIFI_STA);
     WiFi.setHostname("stagetimer");
