@@ -48,12 +48,14 @@ void applyOverrides() {
     m.maxShots = d->rounds > 0 ? d->rounds : (d->par > 0 ? 1 : 0);
     if (m.parEnabled && m.startMode == StartMode::LISTEN) m.startMode = StartMode::RANDOM;
     Timer::updateSettings(m);
+    Timer::setMicProfile(d->rounds == 0 ? Timer::MicProfile::DRY : Timer::MicProfile::LIVE);  // dry-fire drills
     overridden = true;
 }
 
 static void restoreSettings() {
     if (overridden && !Timer::state().isActive()) {
         Timer::updateSettings(S());
+        Timer::setMicProfile(Timer::MicProfile::LIVE);
         overridden = false;
     }
 }

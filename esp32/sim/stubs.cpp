@@ -78,6 +78,17 @@ const ShotString &lastString() { return last; }
 void onStringFinished(std::function<void(const ShotString &)> cb) { finished = cb; }
 void setStringCounter(uint32_t) {}
 void setEventSink(std::function<void(const Audio::Event &)> s) { sink = s; }
+static MicProfile prof = MicProfile::LIVE;
+void setMicProfile(MicProfile p) { prof = p; }
+MicProfile micProfile() { return prof; }
+float activeThresholdDb() {
+    return prof == MicProfile::DRY ? cur.dryThresholdDb : prof == MicProfile::COUNTER ? cur.counterThresholdDb : cur.thresholdDb;
+}
+int activeMicGainDb() { return cur.micGainDb; }
+const char *micProfileName(MicProfile p) {
+    static const char *N[] = {"Live fire", "Dry fire", "Shots counted", "Voice notes"};
+    return N[(int)p];
+}
 }  // namespace Timer
 
 void simFinishString(const std::vector<double> &times, StartMode mode) {

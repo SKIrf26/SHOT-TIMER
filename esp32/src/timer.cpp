@@ -43,10 +43,40 @@ static void computeShots() {
 
 void begin() {}
 
+static MicProfile prof = MicProfile::LIVE;
+
+float activeThresholdDb() {
+    switch (prof) {
+        case MicProfile::DRY: return cur.dryThresholdDb;
+        case MicProfile::COUNTER: return cur.counterThresholdDb;
+        case MicProfile::VOICE: return 0;  // nothing counts as a shot while recording a note
+        default: return cur.thresholdDb;
+    }
+}
+int activeMicGainDb() {
+    switch (prof) {
+        case MicProfile::DRY: return cur.dryGainDb;
+        case MicProfile::COUNTER: return cur.counterGainDb;
+        case MicProfile::VOICE: return cur.voiceGainDb;
+        default: return cur.micGainDb;
+    }
+}
+const char *micProfileName(MicProfile p) {
+    static const char *N[] = {"Live fire", "Dry fire", "Shots counted", "Voice notes"};
+    return N[(int)p];
+}
+MicProfile micProfile() { return prof; }
+void setMicProfile(MicProfile p) {
+    if (p == prof) return;
+    prof = p;
+    Audio::setDetector(activeThresholdDb(), cur.echoRejectMs, cur.echoLevelFilter);
+    Audio::setMicGainDb(activeMicGainDb());
+}
+
 void updateSettings(const TimerSettings &s) {
     cur = s;
-    Audio::setDetector(s.thresholdDb, s.echoRejectMs, s.echoLevelFilter);
-    Audio::setMicGainDb(s.micGainDb);
+    Audio::setDetector(activeThresholdDb(), s.echoRejectMs, s.echoLevelFilter);
+    Audio::setMicGainDb(activeMicGainDb());
     Audio::setVolume(s.beepVolume);
     Audio::setVoiceVolume(s.voiceVolume);
     Audio::setBeepTone(s.beepFreqHz, s.beepDurationMs);

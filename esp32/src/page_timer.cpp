@@ -186,7 +186,7 @@ void update() {
     lv_label_set_text(tInfo, info.c_str());
     lv_obj_set_style_text_color(tInfo, infoColor, 0);
 
-    setMeter(tMeter, tMeterThr, st.isActive() ? st.levelDb : -90, S().thresholdDb);
+    setMeter(tMeter, tMeterThr, st.isActive() ? st.levelDb : -90, Timer::activeThresholdDb());
 
     if (st.shotsVersion != shownShotsVersion) {
         lv_obj_clean(tList);

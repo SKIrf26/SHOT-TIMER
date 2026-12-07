@@ -222,6 +222,12 @@ static void handlePostSettings() {
     ns.thresholdDb = constrain(ns.thresholdDb, -60.0f, 0.0f);
     ns.beepVolume = constrain(ns.beepVolume, 0, 100);
     ns.voiceVolume = constrain(ns.voiceVolume, 0, 100);
+    ns.dryThresholdDb = constrain(ns.dryThresholdDb, -60.0f, 0.0f);
+    ns.counterThresholdDb = constrain(ns.counterThresholdDb, -60.0f, 0.0f);
+    ns.micGainDb = constrain(ns.micGainDb, 0, 30);
+    ns.dryGainDb = constrain(ns.dryGainDb, 0, 30);
+    ns.counterGainDb = constrain(ns.counterGainDb, 0, 30);
+    ns.voiceGainDb = constrain(ns.voiceGainDb, 0, 30);
     ns.brightness = constrain(ns.brightness, 10, 100);
     ns.beepFreqHz = constrain(ns.beepFreqHz, 300, 5000);
     ns.beepDurationMs = constrain(ns.beepDurationMs, 50, 2000);

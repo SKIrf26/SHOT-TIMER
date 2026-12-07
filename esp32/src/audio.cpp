@@ -279,7 +279,7 @@ static void audioTask(void *) {
         }
 
         if (recOn && recBuf) {
-            // 48 kHz -> 8 kHz (average of six) with 4x gain: speech is much quieter than shots.
+            // 48 kHz -> 8 kHz (average of six). Level comes from the Voice notes mic profile, plus a boost on save.
             static int32_t acc = 0;
             static int accN = 0;
             int16_t v[FRAME / 6 + 2];
@@ -287,7 +287,7 @@ static void audioTask(void *) {
             for (int i = 0; i < n; i++) {
                 acc += raw[i];
                 if (++accN == 6) {
-                    int32_t x = acc * 2 / 3;
+                    int32_t x = acc / 6;
                     v[m++] = (int16_t)constrain(x, -32768, 32767);
                     acc = 0;
                     accN = 0;

@@ -145,7 +145,7 @@ presets), **Stopping**, **Beep**, **Display**, and **Clock & about**. Each opens
 ## Setting it up at the range
 
 1. Turn **Volume** up in Settings and press **Test beep**. It should be easy to hear through ear protection.
-2. Open **Settings, Shot detection** and pick a preset (**Rifle**, **Pistol** or **Dry fire**) as a starting point.
+2. Open **Settings, Mic profiles**, stay on the **Live** tab and pick a preset (**Rifle** or **Pistol**) as a starting point.
 3. Watch the meter while a few shots are fired. **Loudest** catches the peak.
 4. Set **Sensitivity threshold** comfortably below your shots and above wind and other bays. The line on the
    meter is the threshold, and the bar turns red above it. **Detections** counts what would register as shots.
@@ -153,6 +153,21 @@ presets), **Stopping**, **Beep**, **Display**, and **Clock & about**. Each opens
 6. Leave **Ignore quieter echoes** on. If echoes still get in, raise the threshold a little, or raise
    **Echo / recoil reject**. If fast follow-up shots are missed, lower **Echo / recoil reject**.
 7. If a stray sound is recorded anyway, remove that shot in Review.
+
+### Mic profiles
+
+The mic has four profiles, each with its own **Sensitivity** and **Mic gain** sliders. The unit switches between
+them on its own depending on what you open:
+
+| Profile | Used by |
+| --- | --- |
+| Live fire | Timers (USPSA, IPSC, ISSF, standard) and live-fire drills |
+| Dry fire | Drills with no rounds (dry-fire drills) |
+| Shots counted | The Shots counted screen |
+| Voice notes | Recording a Fix later voice note |
+
+Tap a tab in **Settings, Mic profiles** to tune that profile with the live meter. The same sliders are in the
+phone app under Settings. Beep volume and voice note volume are set separately under **Beep & sound**.
 
 The timer finds its own start beep in the mic to line up the clock. If it can't hear the beep (no speaker,
 or the volume is very low), the times are still recorded but may be off by a few hundredths, and Review says so.

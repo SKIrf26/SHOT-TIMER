@@ -106,6 +106,7 @@ enum class VoiceState : uint8_t { IDLE, RECORDING, SAVING, PLAYING };
 static VoiceState vs = VoiceState::IDLE;
 static uint32_t voiceId = 0, recStart = 0;
 static File saveFile;
+static Timer::MicProfile recPrevProfile = Timer::MicProfile::LIVE;
 
 static String status;     // last playback message for the screen
 static int rawPeakDb = -99;
@@ -246,7 +247,12 @@ uint32_t recordingMs() { return recording() ? millis() - recStart : 0; }
 bool startRecording(uint32_t issueId) {
     if (!ok || vs != VoiceState::IDLE || Timer::state().isActive() || !ensurePcm()) return false;
     pcmN = 0;
-    if (!Audio::startRecording()) return false;
+    recPrevProfile = Timer::micProfile();
+    Timer::setMicProfile(Timer::MicProfile::VOICE);
+    if (!Audio::startRecording()) {
+        Timer::setMicProfile(recPrevProfile);
+        return false;
+    }
     voiceId = issueId;
     recStart = millis();
     vs = VoiceState::RECORDING;
@@ -256,6 +262,7 @@ bool startRecording(uint32_t issueId) {
 void stopRecording() {
     if (vs != VoiceState::RECORDING) return;
     Audio::stopRecording();
+    Timer::setMicProfile(recPrevProfile);
     drainMic();
     if (pcmN < Audio::VOICE_RATE / 4) {  // under a quarter second: nothing worth keeping
         vs = VoiceState::IDLE;
@@ -279,6 +286,7 @@ static void cancelVoice(uint32_t issueId) {
     if (voiceId != issueId) return;
     if (vs == VoiceState::RECORDING) {
         Audio::stopRecording();
+        Timer::setMicProfile(recPrevProfile);
         vs = VoiceState::IDLE;
     } else if (vs == VoiceState::SAVING) {
         if (saveFile) saveFile.close();

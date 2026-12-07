@@ -293,7 +293,7 @@ int main(int argc, char **argv) {
     if (want("settings")) {
         tapText(LV_SYMBOL_SETTINGS);
         shot("12_settings");
-        const char *subs[] = {"Mode & match", "Start signal", "Shot detection", "Stopping", "Beep", "Display",
+        const char *subs[] = {"Mode & match", "Start signal", "Mic profiles", "Stopping", "Beep", "Display",
                               "Clock"};
         int i = 13;
         for (const char *s : subs) {
@@ -374,6 +374,17 @@ int main(int argc, char **argv) {
         shot("46_drill_runner");
         simFinishString({1.92, 2.2, 2.55, 2.81, 3.2, 3.45, 5.9, 6.2, 6.5, 6.8, 7.1, 7.4}, StartMode::RANDOM);
         shot("47_drill_done");
+    }
+    if (want("mic")) {
+        tapText(LV_SYMBOL_SETTINGS);
+        tapText("Mic profiles");
+        pump(200);
+        shot("60_mic_live");
+        tapText("Voice");
+        pump(300);
+        shot("61_mic_voice");
+        UI::closeOverlay();
+        pump(200);
     }
     if (want("kit")) {
         resetTimer();

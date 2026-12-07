@@ -49,6 +49,7 @@ static void styleTabs() {
 }
 
 static void enterMode() {
+    Timer::setMicProfile(builtMode == AppMode::COUNTER ? Timer::MicProfile::COUNTER : Timer::MicProfile::LIVE);
     if (builtMode == AppMode::COUNTER) CounterPage::enter();
     if (builtMode == AppMode::ISSF) IssfPage::enter();
     if (builtMode == AppMode::DRILLS) DrillsPage::enter();

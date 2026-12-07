@@ -120,60 +120,144 @@ static const Preset PRESETS[] = {
 
 static void openDetection();
 
+// A slider with its value on the right. Works on an int; the float thresholds go through a shadow int.
+static lv_obj_t *sliderRow(lv_obj_t *parent, const char *title, const char *hint, int value, int lo, int hi, int step,
+                           std::function<String(int)> fmt, std::function<void(int)> set) {
+    lv_obj_t *box = column(parent);
+    lv_obj_set_style_pad_row(box, 4, 0);
+    lv_obj_t *r = row(box);
+    lv_obj_t *t = label(r, title, &font_ui_16, P.onBg);
+    lv_obj_set_flex_grow(t, 1);
+    lv_obj_t *val = label(r, fmt(value).c_str(), &font_ui_20, P.primary);
+    if (hint) wrapLabel(box, hint, &font_ui_14, P.onBgDim);
+    lv_obj_t *sl = lv_slider_create(box);
+    lv_obj_set_width(sl, LV_PCT(94));
+    lv_obj_set_style_margin_left(sl, 8, 0);
+    lv_obj_set_height(sl, 12);
+    lv_obj_set_style_pad_ver(sl, 14, 0);
+    lv_obj_set_ext_click_area(sl, 14);
+    lv_slider_set_range(sl, lo / step, hi / step);
+    lv_slider_set_value(sl, value / step, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(sl, P.primary, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(sl, P.primary, LV_PART_KNOB);
+    lv_obj_set_style_anim_duration(sl, 0, 0);
+    on(sl, LV_EVENT_VALUE_CHANGED, [sl, val, step, fmt, set](lv_event_t *) {
+        int v = lv_slider_get_value(sl) * step;
+        lv_label_set_text(val, fmt(v).c_str());
+        set(v);
+        settingsChanged();
+    });
+    divider(parent);
+    return sl;
+}
+
+static int micTab = 0;
+static Timer::MicProfile micBefore = Timer::MicProfile::LIVE;
+static const char *TAB_NAMES[] = {"Live", "Dry", "Count", "Voice"};
+
+static String dbText(int v) { return String(v) + " dB"; }
+static String gainText(int v) { return "+" + String(v) + " dB"; }
+
 static void openDetection() {
-    lv_obj_t *b = openOverlay("Shot detection", [] {
+    if (!overlayOpen()) micBefore = Timer::micProfile();  // opened from the menu, not a tab switch
+    lv_obj_t *b = openOverlay("Mic profiles", [] {
         Timer::stopMonitoring();
+        Timer::setMicProfile(micBefore);
         dMeter = nullptr;
     });
+    Timer::setMicProfile((Timer::MicProfile)micTab);
     Timer::startMonitoring();
     TimerSettings &s = S();
+
+    lv_obj_t *tabs = row(b, 44);
+    lv_obj_set_width(tabs, LV_PCT(100));
+    lv_obj_set_style_pad_column(tabs, 4, 0);
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *x = button(tabs, TAB_NAMES[i], i == micTab ? P.primary : P.surface, i == micTab ? P.onPrimary : P.onBg,
+                             &font_ui_16, [i] {
+                                 if (i == micTab) return;
+                                 micTab = i;
+                                 lv_async_call([](void *) { openDetection(); }, nullptr);
+                             });
+        lv_obj_set_height(x, 42);
+        lv_obj_set_flex_grow(x, 1);
+    }
+    static const char *USES[] = {
+        "Used by the shot timer, USPSA, IPSC, ISSF and live-fire drills.",
+        "Used by dry-fire drills: hammer and striker clicks, airsoft.",
+        "Used by Shots counted.",
+        "Used while recording a Fix later voice note. Speak and watch the meter: aim for the middle.",
+    };
+    wrapLabel(b, USES[micTab], &font_ui_14, P.onBgDim);
 
     lv_obj_t *c = card(b);
     label(c, "Live mic level", &font_ui_16, P.onBg);
     dMeter = meter(c, &dThr);
-    lv_obj_t *r = row(c, 40);
-    dLoudest = label(r, "", &font_ui_14, P.onBg);
-    lv_obj_set_flex_grow(dLoudest, 1);
-    lv_obj_t *reset = button(r, "Reset", P.surfaceVar, P.onBg, &font_ui_14, [] { Timer::resetPeak(); });
-    lv_obj_set_size(reset, 70, 36);
-    wrapLabel(c, "The line is the threshold. The bar turns red above it. Detections counts what would register as a shot.",
-              &font_ui_14, P.onBgDim);
+    if (micTab != 3) {
+        lv_obj_t *r = row(c, 40);
+        dLoudest = label(r, "", &font_ui_14, P.onBg);
+        lv_obj_set_flex_grow(dLoudest, 1);
+        lv_obj_t *reset = button(r, "Reset", P.surfaceVar, P.onBg, &font_ui_14, [] { Timer::resetPeak(); });
+        lv_obj_set_size(reset, 70, 36);
+        wrapLabel(c, "The line is the threshold. The bar turns red above it. Detections counts what would register as a shot.",
+                  &font_ui_14, P.onBgDim);
+    } else {
+        dLoudest = label(c, "", &font_ui_14, P.onBg);
+        lv_obj_add_flag(dThr, LV_OBJ_FLAG_HIDDEN);
+    }
 
-    section(b, "Presets");
-    lv_obj_t *pr = row(b, 64);
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *pb = lv_button_create(pr);
-        lv_obj_set_style_bg_color(pb, P.surfaceVar, 0);
-        lv_obj_set_style_shadow_width(pb, 0, 0);
-        lv_obj_set_height(pb, 60);
-        lv_obj_set_flex_grow(pb, 1);
-        lv_obj_set_flex_flow(pb, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(pb, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_all(pb, 2, 0);
-        label(pb, PRESETS[i].name, &font_ui_16, P.onBg);
-        lv_obj_t *h = label(pb, PRESETS[i].hint, &font_ui_12, P.onBgDim);
-        lv_obj_set_width(h, LV_PCT(100));
-        lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
-        lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
-        on(pb, LV_EVENT_CLICKED, [i](lv_event_t *) {
-            S().thresholdDb = PRESETS[i].thr;
-            S().micGainDb = PRESETS[i].gain;
-            S().echoRejectMs = PRESETS[i].echo;
-            settingsChanged();
-            toast((String(PRESETS[i].name) + " preset set. Check it with a few shots.").c_str());
-            lv_async_call([](void *) { openDetection(); }, nullptr);
-        });
+    if (micTab == 0) {
+        section(b, "Presets");
+        lv_obj_t *pr = row(b, 64);
+        for (int i = 0; i < 2; i++) {
+            lv_obj_t *pb = lv_button_create(pr);
+            lv_obj_set_style_bg_color(pb, P.surfaceVar, 0);
+            lv_obj_set_style_shadow_width(pb, 0, 0);
+            lv_obj_set_height(pb, 60);
+            lv_obj_set_flex_grow(pb, 1);
+            lv_obj_set_flex_flow(pb, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_flex_align(pb, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_pad_all(pb, 2, 0);
+            label(pb, PRESETS[i].name, &font_ui_16, P.onBg);
+            lv_obj_t *h = label(pb, PRESETS[i].hint, &font_ui_12, P.onBgDim);
+            lv_obj_set_width(h, LV_PCT(100));
+            lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
+            lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
+            on(pb, LV_EVENT_CLICKED, [i](lv_event_t *) {
+                S().thresholdDb = PRESETS[i].thr;
+                S().micGainDb = PRESETS[i].gain;
+                S().echoRejectMs = PRESETS[i].echo;
+                settingsChanged();
+                toast((String(PRESETS[i].name) + " preset set. Check it with a few shots.").c_str());
+                lv_async_call([](void *) { openDetection(); }, nullptr);
+            });
+        }
     }
 
     section(b, "Fine tuning");
-    stepper(b, "Sensitivity threshold", "Lower is more sensitive. Set it below your shots and above other noise.",
-            &s.thresholdDb, 1, -50, 0, [](float v) { return Fmt::db(v) + " dB"; });
-    intStepper(b, "Mic gain", "Lower it if the meter sits at the top; raise it for quiet guns.", &s.micGainDb, 3, 0, 30,
-               [](int v) { return String(v) + " dB"; });
-    intStepper(b, "Echo / recoil reject", "Ignore new sounds this long after a shot. Lower it if fast follow-ups are missed.",
-               &s.echoRejectMs, 10, 20, 400, [](int v) { return String(v) + " ms"; });
-    switchRow(b, "Ignore quieter echoes", "Within 0.5 s of a shot, ignore sounds 8 dB or more quieter than it.",
-              &s.echoLevelFilter);
+    float *thr = micTab == 0 ? &s.thresholdDb : micTab == 1 ? &s.dryThresholdDb : &s.counterThresholdDb;
+    int *gain = micTab == 0 ? &s.micGainDb : micTab == 1 ? &s.dryGainDb : micTab == 2 ? &s.counterGainDb : &s.voiceGainDb;
+    if (micTab != 3)
+        sliderRow(b, "Sensitivity", "Lower is more sensitive. Set it below your shots and above other noise.",
+                  (int)lroundf(*thr), -50, 0, 1, dbText, [thr](int v) { *thr = v; });
+    sliderRow(b, "Mic gain", micTab == 3 ? "Raise it if your voice barely moves the meter." : "Lower it if the meter sits at the top; raise it for quiet guns.",
+              *gain, 0, 30, 3, gainText, [gain](int v) { *gain = v; });
+    if (micTab == 2) {
+        lv_obj_t *cp = button(b, "Copy from Live fire", P.surfaceVar, P.onBg, &font_ui_16, [] {
+            S().counterThresholdDb = S().thresholdDb;
+            S().counterGainDb = S().micGainDb;
+            settingsChanged();
+            lv_async_call([](void *) { openDetection(); }, nullptr);
+        });
+        lv_obj_set_size(cp, LV_PCT(100), 44);
+    }
+    if (micTab != 3) {
+        section(b, "Every profile");
+        intStepper(b, "Echo / recoil reject", "Ignore new sounds this long after a shot. Lower it if fast follow-ups are missed.",
+                   &s.echoRejectMs, 10, 20, 400, [](int v) { return String(v) + " ms"; });
+        switchRow(b, "Ignore quieter echoes", "Within 0.5 s of a shot, ignore sounds 8 dB or more quieter than it.",
+                  &s.echoLevelFilter);
+    }
     finishScrollPage(b);
 }
 
@@ -245,7 +329,7 @@ struct Entry {
 static const Entry ENTRIES[] = {
     {LV_SYMBOL_LIST, "Mode & match", openMatch},
     {LV_SYMBOL_BELL, "Start signal & par", openStart},
-    {LV_SYMBOL_AUDIO, "Shot detection", openDetection},
+    {LV_SYMBOL_AUDIO, "Mic profiles", openDetection},
     {LV_SYMBOL_STOP, "Stopping", openStopping},
     {LV_SYMBOL_VOLUME_MAX, "Beep & sound", openBeep},
     {LV_SYMBOL_IMAGE, "Display", openDisplay},
@@ -265,7 +349,7 @@ static String subtitle(int i) {
             if (s.parEnabled && !s.parTimesSec.empty()) t += " · Par " + Fmt::joinNumbers(s.parTimesSec);
             return t;
         }
-        case 2: return "Sensitivity " + Fmt::db(s.thresholdDb) + " dB · mic +" + String(s.micGainDb) + " dB";
+        case 2: return "Live " + Fmt::db(s.thresholdDb) + " · Dry " + Fmt::db(s.dryThresholdDb) + " · Voice +" + String(s.voiceGainDb) + " dB";
         case 3: {
             String t = s.longPressStop ? "Hold to stop" : "Tap to stop";
             if (s.autoStopSec) t += " · auto " + String(s.autoStopSec) + " s";
@@ -321,7 +405,7 @@ void update() {
     }
     const TimerState &st = Timer::state();
     if (dMeter) {
-        setMeter(dMeter, dThr, st.levelDb, S().thresholdDb);
+        setMeter(dMeter, dThr, st.levelDb, micTab == 3 ? 0 : Timer::activeThresholdDb());
         String l = "Loudest " + (st.peakHoldDb > -89 ? Fmt::db(st.peakHoldDb) + " dB" : String("--")) +
                    "   Detections " + String(st.testDetections);
         lv_label_set_text(dLoudest, l.c_str());

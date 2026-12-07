@@ -30,6 +30,15 @@ struct TimerState {
 namespace Timer {
 void begin();
 void updateSettings(const TimerSettings &s);
+
+// Mic profiles: each function uses its own mic gain and shot threshold from the settings. The UI picks the
+// profile for the mode in use; voice-note recording switches to VOICE while it records.
+enum class MicProfile : uint8_t { LIVE = 0, DRY, COUNTER, VOICE };
+void setMicProfile(MicProfile p);
+MicProfile micProfile();
+float activeThresholdDb();
+int activeMicGainDb();
+const char *micProfileName(MicProfile p);
 const TimerSettings &settings();
 
 void start();

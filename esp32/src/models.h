@@ -45,7 +45,13 @@ struct TimerSettings {
     bool outdoorTheme = true;
 
     // ESP32-only settings
-    int micGainDb = 0;        // codec PGA gain: 0, 6, 12, 18, 24, 30
+    int micGainDb = 0;        // codec PGA gain 0..30 dB (3 dB steps). With thresholdDb: the "Live fire" mic profile
+    // Other mic profiles (see Timer::MicProfile)
+    float dryThresholdDb = -32.0f;  // dry-fire drills: hammer clicks
+    int dryGainDb = 24;
+    float counterThresholdDb = -12.0f;  // Shots counted
+    int counterGainDb = 0;
+    int voiceGainDb = 24;           // voice-note recording
     int beepVolume = 100;     // 0..100, start and par beeps
     int voiceVolume = 100;    // 0..100, voice-note playback
     int brightness = 100;     // 10..100

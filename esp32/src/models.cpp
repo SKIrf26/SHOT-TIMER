@@ -146,6 +146,11 @@ void TimerSettings::toJson(JsonObject o) const {
     o["micGain"] = micGainDb;
     o["volume"] = beepVolume;
     o["voiceVol"] = voiceVolume;
+    o["dryThr"] = dryThresholdDb;
+    o["dryGain"] = dryGainDb;
+    o["cntThr"] = counterThresholdDb;
+    o["cntGain"] = counterGainDb;
+    o["voiceGain"] = voiceGainDb;
     o["brightness"] = brightness;
     o["longStop"] = longPressStop;
     o["intro"] = introAnim;
@@ -179,6 +184,11 @@ void TimerSettings::fromJson(JsonObjectConst o) {
     micGainDb = o["micGain"] | d.micGainDb;
     beepVolume = o["volume"] | d.beepVolume;
     voiceVolume = o["voiceVol"] | d.voiceVolume;
+    dryThresholdDb = o["dryThr"] | d.dryThresholdDb;
+    dryGainDb = o["dryGain"] | d.dryGainDb;
+    counterThresholdDb = o["cntThr"] | d.counterThresholdDb;
+    counterGainDb = o["cntGain"] | d.counterGainDb;
+    voiceGainDb = o["voiceGain"] | d.voiceGainDb;
     brightness = o["brightness"] | d.brightness;
     longPressStop = o["longStop"] | d.longPressStop;
     introAnim = o["intro"] | d.introAnim;
