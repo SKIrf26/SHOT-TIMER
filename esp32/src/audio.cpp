@@ -3,6 +3,7 @@
 #include <driver/i2s_std.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
+#include <freertos/stream_buffer.h>
 #include <freertos/task.h>
 #include <math.h>
 
@@ -27,6 +28,11 @@ static QueueHandle_t events = nullptr;
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 
 static volatile int64_t samplesRead = 0;
+
+// Voice notes (16 kHz): mic -> recBuf -> flash, flash -> playBuf -> speaker.
+static StreamBufferHandle_t recBuf = nullptr, playBuf = nullptr;
+static volatile bool recOn = false, playOn = false;
+static constexpr size_t VOICE_BUF_BYTES = 32 * 1024;  // one second each way
 
 // ------------------------------------------------------------------ math helpers
 
@@ -271,16 +277,34 @@ static void audioTask(void *) {
             if (w.to < frameStart - SAMPLE_RATE) w.used = false;
         }
 
+        if (recOn && recBuf) {
+            // 48 kHz -> 16 kHz (average of three) with 4x gain: speech is much quieter than shots.
+            int16_t v[FRAME / 3 + 1];
+            int m = 0;
+            for (int i = 0; i + 2 < n; i += 3) {
+                int32_t x = ((int32_t)raw[i] + raw[i + 1] + raw[i + 2]) * 4 / 3;
+                v[m++] = (int16_t)constrain(x, -32768, 32767);
+            }
+            xStreamBufferSend(recBuf, v, m * sizeof(int16_t), 0);
+            suppressed = true;
+        }
+
         int64_t onset;
         float db;
         if (detector.process(filt, n, frameStart, peak, rms, suppressed, onset, db)) post(EV_SHOT, onset, db);
 
         samplesRead = frameStart + n;
 
+        // Voice playback: 16 kHz -> 48 kHz by repeating each sample three times.
+        int16_t voice[FRAME / 3 + 1];
+        int voiceN = 0;
+        if (playOn && playBuf) voiceN = xStreamBufferReceive(playBuf, voice, (n / 3) * sizeof(int16_t), 0) / sizeof(int16_t);
+
         // Output: beep or silence, sample-aligned with the input frame just read.
         for (int i = 0; i < n; i++) {
             int64_t s = frameStart + i;
             int32_t v = 0;
+            if (i / 3 < voiceN) v = voice[i / 3];
             if (outStart >= 0 && s >= outStart && s < outStart + outLen) v = beepSample(s - outStart, outLen, outFreq);
             tx[2 * i] = v << 16;
             tx[2 * i + 1] = v << 16;
@@ -314,6 +338,47 @@ static bool codecBegin() {
     Board::writeReg(I2CAddr::ES8311, 0x17, 0xBF);  // ADC volume 0 dB
     Board::writeReg(I2CAddr::ES8311, 0x18, 0x00);  // ALC off: keep shot transients intact
     return true;
+}
+
+bool startRecording() {
+    if (!codecReady) return false;
+    if (!recBuf) {
+        uint8_t *mem = (uint8_t *)heap_caps_malloc(VOICE_BUF_BYTES + 1, MALLOC_CAP_SPIRAM);
+        static StaticStreamBuffer_t sb;
+        if (!mem) return false;
+        recBuf = xStreamBufferCreateStatic(VOICE_BUF_BYTES, 1, mem, &sb);
+    }
+    xStreamBufferReset(recBuf);
+    recOn = true;
+    return true;
+}
+void stopRecording() { recOn = false; }
+size_t readRecording(int16_t *dst, size_t maxSamples) {
+    if (!recBuf) return 0;
+    return xStreamBufferReceive(recBuf, dst, maxSamples * sizeof(int16_t), 0) / sizeof(int16_t);
+}
+bool startPlayback() {
+    if (!codecReady) return false;
+    if (!playBuf) {
+        uint8_t *mem = (uint8_t *)heap_caps_malloc(VOICE_BUF_BYTES + 1, MALLOC_CAP_SPIRAM);
+        static StaticStreamBuffer_t sb;
+        if (!mem) return false;
+        playBuf = xStreamBufferCreateStatic(VOICE_BUF_BYTES, 1, mem, &sb);
+    }
+    playOn = false;
+    xStreamBufferReset(playBuf);
+    playOn = true;
+    return true;
+}
+size_t writePlayback(const int16_t *src, size_t samples) {
+    if (!playBuf) return 0;
+    return xStreamBufferSend(playBuf, src, samples * sizeof(int16_t), 0) / sizeof(int16_t);
+}
+size_t playbackSpace() { return playBuf ? xStreamBufferSpacesAvailable(playBuf) / sizeof(int16_t) : 0; }
+size_t playbackQueued() { return playBuf ? xStreamBufferBytesAvailable(playBuf) / sizeof(int16_t) : 0; }
+void stopPlayback() {
+    playOn = false;
+    if (playBuf) xStreamBufferReset(playBuf);
 }
 
 bool begin() {

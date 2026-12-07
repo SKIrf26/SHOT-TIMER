@@ -138,6 +138,8 @@ static ShotString practical(const char *disc, const char *stage, double t, int a
 
 #include <ArduinoJson.h>
 #include "drill_art.h"
+#include "kit.h"
+#include "ui_pages.h"
 static void dumpDrills(const char *path) {
     JsonDocument d;
     JsonArray arr = d.to<JsonArray>();
@@ -193,6 +195,37 @@ int main(int argc, char **argv) {
         s.shots = {{1.32, -5}, {1.58, -6}, {1.83, -6}, {2.09, -7}, {2.35, -6}, {2.61, -6}};
         s.parTimesSec = {2.5f};
         Storage::save(s);
+    }
+
+    // Range kit sample data
+    Kit::begin();
+    Kit::addIssue("Mag 3", "Failed to lock the slide back twice.");
+    Kit::addIssue("Optic", "");
+    Kit::setIssueVoice(Kit::issues().front().id, true);
+    for (auto &x : Kit::supplies())
+        if (x.name == "Pasters" || x.name == "Camera") Kit::toggleSupply(x.id);
+    {
+        int i = 0;
+        for (auto &p : Kit::pack())
+            if (Kit::packApplies(p) && i++ < 9) Kit::setPackState(p.id, Kit::PackState::PACKED);
+    }
+    {
+        const auto &ss = Storage::strings();
+        for (auto &x : ss)
+            if (x.stageName == "Stage 1") {
+                Kit::Score sc;
+                sc.stringId = x.id;
+                sc.state = Kit::ScoreState::POSTED;
+                sc.hf = 4.8211f;
+                sc.points = 92.45f;
+                sc.place = 3;
+                Kit::setScore(sc);
+            } else if (x.stageName == "Stage 2") {
+                Kit::Score sc;
+                sc.stringId = x.id;
+                sc.state = Kit::ScoreState::PENDING;
+                Kit::setScore(sc);
+            }
     }
 
     const char *only = argc > 2 ? argv[2] : nullptr;
@@ -341,6 +374,41 @@ int main(int argc, char **argv) {
         shot("46_drill_runner");
         simFinishString({1.92, 2.2, 2.55, 2.81, 3.2, 3.45, 5.9, 6.2, 6.5, 6.8, 7.1, 7.4}, StartMode::RANDOM);
         shot("47_drill_done");
+    }
+    if (want("kit")) {
+        resetTimer();
+        KitUI::flag();
+        pump(200);
+        shot("50_kit_flag");
+        tapText("Mag");
+        pump(200);
+        shot("51_kit_flagged");
+        UI::closeOverlay();
+        KitUI::issues();
+        pump(200);
+        shot("52_kit_issues");
+        UI::closeOverlay();
+        KitUI::supplies();
+        pump(200);
+        shot("53_kit_supplies");
+        scrollDown();
+        shot("54_kit_supplies_scrolled");
+        UI::closeOverlay();
+        KitUI::pack();
+        pump(200);
+        shot("55_kit_pack");
+        tapText("Pack-up");
+        pump(200);
+        shot("56_kit_packup");
+        UI::closeOverlay();
+        KitUI::scorecard();
+        pump(200);
+        shot("57_kit_scorecard");
+        tapText("Stage 2");
+        pump(200);
+        shot("58_kit_score_edit");
+        UI::closeOverlay();
+        pump(200);
     }
     if (only && want("cards")) {  // every card of every drill: run.sh cards
         resetTimer();

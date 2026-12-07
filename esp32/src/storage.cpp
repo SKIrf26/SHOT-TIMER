@@ -152,6 +152,11 @@ bool exportCsv() {
     return ok;
 }
 
+bool writeExport(const char *name, const String &text) {
+    if (!sd) return false;
+    return writeFile((String(DIR) + "/" + name).c_str(), text);
+}
+
 String hotspotSsid() { return prefs.getString("hsSsid", ""); }
 String hotspotPass() { return prefs.getString("hsPass", ""); }
 void setHotspot(const String &ssid, const String &pass) {

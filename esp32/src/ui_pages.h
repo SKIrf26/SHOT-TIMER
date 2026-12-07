@@ -69,3 +69,13 @@ void open();
 namespace ModeMenu {
 void open();
 }
+
+// Range kit (page_kit.cpp)
+namespace KitUI {
+void flag();       // quick "fix this later" flag against the current stage
+void issues();     // the fix-later list
+void supplies();   // supplies and batteries
+void pack();       // packing / pack-up list
+void scorecard();  // personal scorecard
+void pickProfile(std::function<void()> after);
+}  // namespace KitUI

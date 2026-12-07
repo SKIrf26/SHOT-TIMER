@@ -50,6 +50,19 @@ int64_t loopLatencySamples();
 
 bool pollEvent(Event &e);
 
+// Voice notes: 16 kHz mono 16-bit. Recording copies the mic (with some gain) into a buffer that
+// readRecording() drains; shot detection is paused meanwhile. Playback mixes writePlayback() data into the
+// speaker output. Both stop when the buffers are empty / when told to.
+constexpr int VOICE_RATE = 16000;
+bool startRecording();
+void stopRecording();
+size_t readRecording(int16_t *dst, size_t maxSamples);
+bool startPlayback();
+size_t writePlayback(const int16_t *src, size_t samples);  // returns how many were taken
+size_t playbackSpace();                                    // samples that fit now
+size_t playbackQueued();
+void stopPlayback();
+
 // Debug/info
 bool codecOk();
 }  // namespace Audio

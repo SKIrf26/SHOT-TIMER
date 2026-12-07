@@ -7,6 +7,7 @@
 
 #include "audio.h"
 #include "board.h"
+#include "kit.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui.h"
@@ -73,6 +74,7 @@ void setup() {
     Storage::begin();  // after the display: the SD card shares its SPI bus
     Board::applyTimezone(Storage::tzOffsetMin());
     Timer::setStringCounter(Storage::highestNumber());
+    Kit::begin();
 
     Audio::begin();
 
@@ -103,6 +105,7 @@ void setup() {
 void loop() {
     Timer::tick();
     WebExport::loop();
+    Kit::loop();
     UI::tick();
 
     // BOOT button: start / stop

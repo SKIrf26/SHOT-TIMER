@@ -55,6 +55,25 @@ Inside a section, the top bar has **Home**, the section button, **History**, **S
 Timers, tap the section button again to pick the shot timer, USPSA, IPSC or ISSF. The **BOOT** button starts and
 stops in every mode; on the home screen it opens the last section you used.
 
+### Range kit
+
+The home screen's **Range kit** tiles keep track of gear between trips. The data is in the timer's own flash, so it
+doesn't need an SD card. The phone app's **Kit** tab shows and edits all of it.
+
+- **Gear profile.** Pick one on the home screen (Pistol and Rifle to start; add more in the phone app). The pack list
+  follows it and each flag records it.
+- **Fix later.** The warning button at the top of every timer screen flags a problem in one tap: pick Mag, Optic,
+  Light and so on (with an optional number, such as Mag 3). The flag is filed against the last stage or drill and the
+  gear profile. Add a voice note (up to 20 seconds, recorded with the built-in mic) or a few words. The Fix later tile
+  lists open items; mark them fixed when done. The phone app plays the voice notes.
+- **Supplies.** Tap an item to flag it as running low or needing a charge. The top of the page is one list for the
+  next trip: what to restock, what to charge, and what went missing, got used up or was lent out.
+- **Pack list.** On **Packing**, tick items as they go in the bag. On **Pack-up**, mark each one back in the bag,
+  missing, used up or lent out (with who has it). **Start the next packing list** turns the problems into reminders.
+- **Scorecard.** Strings with a match name (USPSA, IPSC and ISSF modes) are grouped by match. Tap a stage to enter
+  the posted hit factor, points and place, or mark it score pending. Export it as CSV to the SD card or from the
+  phone app.
+
 ### Modes
 
 - **Shot timer.** Press **START**. After the delay the beep sounds, and every shot is listed with its time and

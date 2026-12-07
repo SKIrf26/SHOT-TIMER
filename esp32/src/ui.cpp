@@ -4,6 +4,7 @@
 #include "board.h"
 #include "drills.h"
 #include "intro.h"
+#include "kit.h"
 #include "storage.h"
 #include "timer.h"
 #include "ui_pages.h"
@@ -15,7 +16,7 @@ enum Page { PAGE_MODE = 0, PAGE_HISTORY, PAGE_SETTINGS, PAGE_HOME, N_PAGES };
 static Page page = PAGE_HOME;  // power-on lands on the home screen
 static lv_display_t *display = nullptr;
 static lv_obj_t *tabs[3];
-static lv_obj_t *homeBtn = nullptr;
+static lv_obj_t *homeBtn = nullptr, *flagBtn = nullptr;
 static lv_obj_t *pages[N_PAGES];
 static lv_obj_t *batteryLbl = nullptr, *homeBattery = nullptr;
 
@@ -91,25 +92,44 @@ static void buildModePage() {
 
 // ------------------------------------------------------------------ home screen
 
-// One entry per home-screen button. Add a row here to add a section; big tiles come first, then small ones.
+// One entry per home-screen button, in screen order. A row with only a title (no go) starts a new heading.
+// BIG tiles take the full width, MID tiles two per row, SMALL ones three per row. To add a section, add a row.
+enum TileSize : uint8_t { HEAD, BIG, MID, SMALL };
 struct HomeItem {
+    TileSize size;
     const char *icon, *title, *sub;
-    bool big;
     void (*go)();
+    int (*badge)();  // a count shown on the tile, 0 = none
 };
+static int openIssues() {
+    int n = 0;
+    for (auto &i : Kit::issues()) n += !i.done;
+    return n;
+}
+static int flaggedSupplies() { return (int)Kit::restockList().size(); }
 static const HomeItem HOME_ITEMS[] = {
-    {LV_SYMBOL_BELL, "Timers", nullptr /* filled in with the current timer */, true, [] { setMode(lastTimerMode()); }},
-    {LV_SYMBOL_LOOP, "Shots counted", "Counts every shot, with a goal and pace.", true,
-     [] { setMode(AppMode::COUNTER); }},
-    {LV_SYMBOL_LIST, "Drills", "40 pistol and rifle lessons to run.", true,
-     [] { setMode(AppMode::DRILLS); }},
-    {LV_SYMBOL_FILE, "History", nullptr, false, [] { showPage(PAGE_HISTORY); }},
-    {LV_SYMBOL_SETTINGS, "Settings", nullptr, false, [] { showPage(PAGE_SETTINGS); }},
-    {LV_SYMBOL_WIFI, "Phone", nullptr, false, [] { PhoneLink::open(); }},
+    {HEAD, nullptr, "AT THE LINE", nullptr, nullptr, nullptr},
+    {BIG, LV_SYMBOL_BELL, "Timers", nullptr /* the current timer */, [] { setMode(lastTimerMode()); }, nullptr},
+    {BIG, LV_SYMBOL_LOOP, "Shots counted", "Every shot, with a goal and pace", [] { setMode(AppMode::COUNTER); },
+     nullptr},
+    {BIG, LV_SYMBOL_LIST, "Drills", "40 pistol and rifle lessons", [] { setMode(AppMode::DRILLS); }, nullptr},
+    {HEAD, nullptr, "RANGE KIT", nullptr, nullptr, nullptr},
+    {MID, LV_SYMBOL_WARNING, "Fix later", "Gear problems", KitUI::issues, openIssues},
+    {MID, LV_SYMBOL_EDIT, "Scorecard", "Posted results", KitUI::scorecard, nullptr},
+    {MID, LV_SYMBOL_DIRECTORY, "Pack list", "Pack, pack up", KitUI::pack, nullptr},
+    {MID, LV_SYMBOL_CHARGE, "Supplies", "Restock, charge", KitUI::supplies, flaggedSupplies},
+    {HEAD, nullptr, "", nullptr, nullptr, nullptr},
+    {SMALL, LV_SYMBOL_FILE, "History", nullptr, [] { showPage(PAGE_HISTORY); }, nullptr},
+    {SMALL, LV_SYMBOL_SETTINGS, "Settings", nullptr, [] { showPage(PAGE_SETTINGS); }, nullptr},
+    {SMALL, LV_SYMBOL_WIFI, "Phone", nullptr, [] { PhoneLink::open(); }, nullptr},
 };
+static constexpr int N_HOME = sizeof(HOME_ITEMS) / sizeof(HOME_ITEMS[0]);
+static lv_obj_t *homeBadges[N_HOME];
+static lv_obj_t *homeGear = nullptr;
+static uint32_t homeKitVer = 0;
 
 static String timerSub() {
-    return String(appModeLabel(lastTimerMode())) + ". USPSA, IPSC, ISSF.";
+    return String("Last used: ") + appModeLabel(lastTimerMode());
 }
 
 static lv_obj_t *iconDisc(lv_obj_t *parent, const char *icon, int size, const lv_font_t *font) {
@@ -124,13 +144,26 @@ static lv_obj_t *iconDisc(lv_obj_t *parent, const char *icon, int size, const lv
     return d;
 }
 
+static void updateHomeKit() {
+    homeKitVer = Kit::version();
+    for (int i = 0; i < N_HOME; i++) {
+        if (!homeBadges[i] || !HOME_ITEMS[i].badge) continue;
+        int n = HOME_ITEMS[i].badge();
+        lv_label_set_text(homeBadges[i], String(n).c_str());
+        if (n) lv_obj_remove_flag(homeBadges[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(homeBadges[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    if (homeGear) lv_label_set_text(homeGear, ("Gear: " + Kit::profileName(Kit::activeProfile()) + " " LV_SYMBOL_DOWN).c_str());
+}
+
 static void buildHome(lv_obj_t *pg) {
     lv_obj_set_flex_flow(pg, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_bg_opa(pg, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(pg, P.bg, 0);
+    memset(homeBadges, 0, sizeof homeBadges);
 
-    // Header: title on the left, battery on the right.
-    lv_obj_t *hd = row(pg, 64);
+    // Header: title on the left, battery on the right, then the gear profile.
+    lv_obj_t *hd = row(pg, 50);
     lv_obj_set_width(hd, LV_PCT(100));
     lv_obj_set_style_pad_hor(hd, 16, 0);
     lv_obj_set_style_pad_top(hd, 8, 0);
@@ -142,21 +175,46 @@ static void buildHome(lv_obj_t *pg) {
     lv_obj_set_flex_grow(t2, 1);
     homeBattery = label(hd, "", &font_ui_12, P.onBg);
     lv_obj_set_style_text_align(homeBattery, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_t *bar = plain(pg);
+    lv_obj_t *gr = row(pg, 28);
+    lv_obj_set_width(gr, LV_PCT(100));
+    lv_obj_set_style_pad_hor(gr, 16, 0);
+    lv_obj_t *bar = plain(gr);
     lv_obj_set_size(bar, 56, 4);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(bar, P.primary, 0);
     lv_obj_set_style_radius(bar, 2, 0);
-    lv_obj_set_style_margin_left(bar, 16, 0);
+    lv_obj_t *sp = plain(gr);
+    lv_obj_set_height(sp, 1);
+    lv_obj_set_flex_grow(sp, 1);
+    homeGear = label(gr, "", &font_ui_14, P.onBg);
+    lv_obj_set_style_bg_opa(homeGear, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(homeGear, P.surface, 0);
+    lv_obj_set_style_radius(homeGear, 12, 0);
+    lv_obj_set_style_pad_hor(homeGear, 10, 0);
+    lv_obj_set_style_pad_ver(homeGear, 4, 0);
+    lv_obj_add_flag(homeGear, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(homeGear, 8);
+    on(homeGear, LV_EVENT_CLICKED, [](lv_event_t *) { KitUI::pickProfile(updateHomeKit); });
 
     lv_obj_t *body = scrollPage(pg);
-    lv_obj_set_style_pad_top(body, 14, 0);
-    lv_obj_t *small = nullptr;
-    for (const HomeItem &it : HOME_ITEMS) {
+    lv_obj_set_style_pad_top(body, 2, 0);
+    lv_obj_set_style_pad_row(body, 8, 0);
+    lv_obj_t *grid = nullptr;
+    for (int idx = 0; idx < N_HOME; idx++) {
+        const HomeItem &it = HOME_ITEMS[idx];
+        if (it.size == HEAD) {
+            lv_obj_t *h = label(body, it.title, &font_ui_12, P.onBgDim);
+            lv_obj_set_style_text_letter_space(h, 2, 0);
+            lv_obj_set_style_pad_top(h, 4, 0);
+            grid = nullptr;
+            continue;
+        }
         lv_obj_t *c;
-        if (it.big) {
+        if (it.size == BIG) {
+            grid = nullptr;
             c = card(body);
-            lv_obj_set_height(c, 96);
+            lv_obj_set_height(c, 64);
+            lv_obj_set_style_pad_ver(c, 6, 0);
             lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
             lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
             lv_obj_set_style_pad_column(c, 14, 0);
@@ -164,27 +222,59 @@ static void buildHome(lv_obj_t *pg) {
             lv_obj_set_style_border_side(c, LV_BORDER_SIDE_LEFT, 0);
             lv_obj_set_style_border_width(c, 4, 0);
             lv_obj_set_style_border_color(c, P.primary, 0);
-            iconDisc(c, it.icon, 52, &font_ui_24);
+            iconDisc(c, it.icon, 44, &font_ui_20);
             lv_obj_t *col = column(c);
+            lv_obj_set_width(col, 0);
             lv_obj_set_flex_grow(col, 1);
-            lv_obj_set_style_pad_row(col, 2, 0);
-            label(col, it.title, &font_ui_24, P.onBg);
-            wrapLabel(col, it.sub ? it.sub : timerSub().c_str(), &font_ui_14, P.onBgDim);
-            lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_style_pad_row(col, 0, 0);
+            label(col, it.title, &font_ui_20, P.onBg);
+            lv_obj_t *sb = label(col, it.sub ? it.sub : timerSub().c_str(), &font_ui_14, P.onBgDim);
+            lv_label_set_long_mode(sb, LV_LABEL_LONG_DOT);
+            lv_obj_set_size(sb, LV_PCT(100), lv_font_get_line_height(&font_ui_14));
             label(c, LV_SYMBOL_RIGHT, &font_ui_16, P.onBgDim);
         } else {
-            if (!small) {
-                small = row(body);
-                lv_obj_set_width(small, LV_PCT(100));
-                lv_obj_set_flex_flow(small, LV_FLEX_FLOW_ROW_WRAP);
-                lv_obj_set_style_pad_column(small, 10, 0);
-                lv_obj_set_style_pad_row(small, 10, 0);
+            if (!grid) {
+                grid = row(body);
+                lv_obj_set_width(grid, LV_PCT(100));
+                lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+                lv_obj_set_style_pad_column(grid, 10, 0);
+                lv_obj_set_style_pad_row(grid, 8, 0);
             }
-            c = card(small);
-            lv_obj_set_size(c, 92, 78);
-            lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-            label(c, it.icon, &font_ui_24, P.primary);
-            label(c, it.title, &font_ui_14, P.onBg);
+            c = card(grid);
+            if (it.size == MID) {
+                lv_obj_set_size(c, 143, 62);
+                lv_obj_set_style_pad_ver(c, 6, 0);
+                lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
+                lv_obj_set_flex_align(c, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+                lv_obj_set_style_pad_column(c, 10, 0);
+                label(c, it.icon, &font_ui_24, P.primary);
+                lv_obj_t *col = column(c);
+                lv_obj_set_width(col, 0);
+                lv_obj_set_flex_grow(col, 1);
+                lv_obj_set_style_pad_row(col, 0, 0);
+                label(col, it.title, &font_ui_16, P.onBg);
+                lv_obj_t *sb = label(col, it.sub, &font_ui_12, P.onBgDim);
+                lv_label_set_long_mode(sb, LV_LABEL_LONG_DOT);
+                lv_obj_set_size(sb, LV_PCT(100), lv_font_get_line_height(&font_ui_12));
+            } else {
+                lv_obj_set_size(c, 92, 62);
+                lv_obj_set_style_pad_ver(c, 4, 0);
+                lv_obj_set_style_pad_row(c, 2, 0);
+                lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+                label(c, it.icon, &font_ui_24, P.primary);
+                label(c, it.title, &font_ui_14, P.onBg);
+            }
+            if (it.badge) {
+                lv_obj_t *bd = label(c, "", &font_ui_12, P.onPrimary);
+                lv_obj_add_flag(bd, LV_OBJ_FLAG_IGNORE_LAYOUT);
+                lv_obj_set_style_bg_opa(bd, LV_OPA_COVER, 0);
+                lv_obj_set_style_bg_color(bd, P.primary, 0);
+                lv_obj_set_style_radius(bd, 9, 0);
+                lv_obj_set_style_pad_hor(bd, 6, 0);
+                lv_obj_set_style_pad_ver(bd, 1, 0);
+                lv_obj_align(bd, LV_ALIGN_TOP_RIGHT, 6, -6);
+                homeBadges[idx] = bd;
+            }
         }
         for (uint32_t i = 0; i < lv_obj_get_child_count(c); i++) lv_obj_remove_flag(lv_obj_get_child(c, i), LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
@@ -198,6 +288,7 @@ static void buildHome(lv_obj_t *pg) {
     lv_obj_set_width(v, LV_PCT(100));
     lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_CENTER, 0);
     finishScrollPage(body);
+    updateHomeKit();
 }
 
 static void updateBattery(bool force = false) {
@@ -256,11 +347,15 @@ static void buildAll() {
             if (isTimerMode(builtMode)) ModeMenu::open();
         } else showPage(PAGE_MODE);
     });
-    lv_obj_set_size(tabs[PAGE_MODE], 100, 40);
-    tabs[PAGE_HISTORY] = button(bar, "History", P.surface, P.onBg, &font_ui_16, [] {
+    lv_obj_set_size(tabs[PAGE_MODE], 92, 40);
+    flagBtn = button(bar, LV_SYMBOL_WARNING, P.surface, P.primary, &font_ui_20, [] {
+        if (!busy()) KitUI::flag();
+    });
+    lv_obj_set_size(flagBtn, 42, 40);
+    tabs[PAGE_HISTORY] = button(bar, LV_SYMBOL_FILE, P.surface, P.onBg, &font_ui_20, [] {
         if (!busy()) showPage(PAGE_HISTORY);
     });
-    lv_obj_set_size(tabs[PAGE_HISTORY], 70, 40);
+    lv_obj_set_size(tabs[PAGE_HISTORY], 42, 40);
     tabs[PAGE_SETTINGS] = button(bar, LV_SYMBOL_SETTINGS, P.surface, P.onBg, &font_ui_20, [] {
         if (!busy()) showPage(PAGE_SETTINGS);
     });
@@ -381,10 +476,11 @@ void tick() {
     }
     if (page == PAGE_HISTORY) HistoryPage::update();
     if (page == PAGE_SETTINGS) SettingsPage::update();
+    if (page == PAGE_HOME && Kit::version() != homeKitVer) updateHomeKit();
     static bool wasBusy = false;
     bool b = busy();
     if (b != wasBusy) {
-        for (lv_obj_t *t : {tabs[0], tabs[1], tabs[2], homeBtn}) {
+        for (lv_obj_t *t : {tabs[0], tabs[1], tabs[2], homeBtn, flagBtn}) {
             if (b) lv_obj_add_state(t, LV_STATE_DISABLED);
             else lv_obj_remove_state(t, LV_STATE_DISABLED);
         }

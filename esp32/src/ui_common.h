@@ -17,7 +17,7 @@ LV_FONT_DECLARE(font_ui_24);
 LV_FONT_DECLARE(font_ui_28);
 LV_FONT_DECLARE(font_ui_48);
 
-#define STAGETIMER_VERSION "1.3.0"
+#define STAGETIMER_VERSION "1.4.0"
 
 namespace UI {
 

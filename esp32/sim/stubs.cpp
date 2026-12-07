@@ -136,6 +136,7 @@ void remove(const String &id) {
 uint32_t highestNumber() { return sim.counter; }
 uint32_t version() { return ver; }
 bool exportCsv() { return true; }
+bool writeExport(const char *, const String &) { return true; }
 String csv() { return ""; }
 String hotspotSsid() { return "Ski's iPhone"; }
 String hotspotPass() { return "secret12"; }
@@ -161,3 +162,22 @@ uint32_t clockSyncCount() { return 0; }
 
 extern "C" char *itoa(int v, char *s, int radix) { return ltoa(v, s, radix); }
 extern "C" char *utoa(unsigned v, char *s, int radix) { return ultoa(v, s, radix); }
+
+#include "kit.h"
+#include "kit_fs.h"
+namespace KitFs {
+bool begin() { return true; }
+void loop() {}
+String read(const String &) { return ""; }
+bool write(const String &, const String &) { return true; }
+bool remove(const String &) { return true; }
+}  // namespace KitFs
+namespace Kit {
+bool recording() { return false; }
+bool startRecording(uint32_t) { return false; }
+void stopRecording() {}
+uint32_t recordingMs() { return 0; }
+bool playing() { return false; }
+bool play(uint32_t) { return false; }
+void stopPlaying() {}
+}  // namespace Kit

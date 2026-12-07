@@ -26,6 +26,7 @@ uint32_t version();  // bumps on every change to the strings
 // Returns false without an SD card.
 bool exportCsv();
 String csv();
+bool writeExport(const char *name, const String &text);  // /stagetimer/<name> on the SD card
 
 // Shots fired counter: lifetime count kept in flash.
 // The phone's own hotspot, for the "join my phone" link mode (kept out of the settings JSON).

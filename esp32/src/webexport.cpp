@@ -8,6 +8,8 @@
 
 #include "board.h"
 #include "drill_art.h"
+#include "kit.h"
+#include <LittleFS.h>
 #include "drills.h"
 #include "storage.h"
 #include "timer.h"
@@ -140,6 +142,58 @@ static void handleInfo() {
         a.add((int)ART_INTRO_TARGET);
     }
     sendJson(d);
+}
+
+static void handleNotFound();
+
+// Range kit: everything the phone needs in one document, plus the scorecard rows per match.
+static void handleKit() {
+    JsonDocument d;
+    JsonObject o = d.to<JsonObject>();
+    Kit::toJson(o);
+    o["stage"] = Kit::currentStage();
+    JsonArray r = o["restock"].to<JsonArray>();
+    for (auto &s : Kit::restockList()) r.add(s);
+    JsonArray ms = o["matches"].to<JsonArray>();
+    for (auto &m : Kit::matches()) {
+        JsonObject mo = ms.add<JsonObject>();
+        mo["name"] = m;
+        JsonArray st = mo["stages"].to<JsonArray>();
+        for (const ShotString *s : Kit::matchStrings(m)) {
+            JsonObject so = st.add<JsonObject>();
+            so["sid"] = s->id;
+            so["stage"] = s->stageName.length() ? s->stageName : "String " + String(s->number);
+            so["disc"] = s->discipline;
+            so["time"] = s->rawTime();
+            if (s->hasPoints) so["pts"] = s->points;
+            if (s->hasHitFactor()) so["hf"] = s->hitFactor();
+        }
+    }
+    sendJson(d);
+}
+
+static void handleKitOp() {
+    JsonDocument in;
+    if (deserializeJson(in, server->arg("plain")) || !in.is<JsonObject>()) {
+        server->send(400, "text/plain", "bad json");
+        return;
+    }
+    String err;
+    if (!Kit::applyOp(in.as<JsonObjectConst>(), err)) {
+        server->send(400, "text/plain", err);
+        return;
+    }
+    handleKit();
+}
+
+static void handleVoice() {
+    String u = server->uri();  // /voice/123.wav
+    uint32_t id = u.substring(7).toInt();
+    String path = Kit::voicePath(id);
+    if (!id || !LittleFS.exists(path)) return handleNotFound();
+    File f = LittleFS.open(path, FILE_READ);
+    server->streamFile(f, "audio/wav");
+    f.close();
 }
 
 static void handleGetSettings() {
@@ -330,6 +384,16 @@ static void startServer() {
         UI::settingsChanged();  // refresh the screens that show it
         server->send(200, "text/plain", "ok");
     });
+    server->on("/api/kit", HTTP_GET, handleKit);
+    server->on("/api/kit", HTTP_POST, handleKitOp);
+    server->on("/scorecard.csv", HTTP_GET, [] {
+        String m = server->arg("match");
+        String name = "scorecard-" + m + ".csv";
+        name.replace(" ", "_");
+        name.replace("/", "-");
+        name.replace("\"", "");
+        sendCsv(name.c_str(), Kit::scorecardCsv(m));
+    });
     server->on("/api/beep", HTTP_POST, [] {
         if (!Timer::state().isActive()) Timer::testBeep();
         server->send(200, "text/plain", "ok");
@@ -342,6 +406,7 @@ static void startServer() {
     server->on("/issf.csv", HTTP_GET, [] { sendCsv("stagetimer-issf.csv", issfCsv(Storage::strings())); });
     server->onNotFound([] {
         if (server->uri().startsWith("/art/")) handleArt();
+        else if (server->uri().startsWith("/voice/")) handleVoice();
         else handleNotFound();
     });
     server->begin();
